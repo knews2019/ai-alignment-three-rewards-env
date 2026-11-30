@@ -1,0 +1,3718 @@
+/* ===========================================================================
+   queue-kanban — static board stylesheet
+   A calm, editorial dark theme for an engineering operations tool. No
+   framework, no gradients-for-decoration, no emoji glyphs. Column identity is
+   carried by a single restrained accent per column; everything else is
+   neutral ink on a deep, slightly cool ground.
+   =========================================================================== */
+
+/* The board toggles visibility through the `hidden` attribute (detail panel,
+   its resizer, calendar/board panels, the By-UR lens). Component rules set
+   `display: flex` etc., which would otherwise override the user-agent
+   `[hidden] { display: none }` and leave those elements visible on load. This
+   guard keeps `hidden` authoritative for every toggled element. */
+[hidden] {
+  display: none !important;
+}
+
+:root {
+  /* This is the default (dark) palette. A light counterpart is defined under
+     `@media (prefers-color-scheme: light)` immediately after this block, so the
+     board follows the OS light/dark setting with no toggle. `color-scheme` lets
+     native UI (the task-list checkboxes in card detail, scrollbars, form focus
+     rings) adapt to the active scheme as well. */
+  color-scheme: light dark;
+
+  /* Ground + surfaces (deep, faintly cool charcoal — not pure black). */
+  --bg-base: #0c0e12;
+  --bg-rail: #0a0c0f;
+  --surface-1: #131720;
+  --surface-2: #171c26;
+  --surface-3: #1e2530;
+  --surface-hover: #232b38;
+
+  /* Hairlines. */
+  --line-soft: rgba(255, 255, 255, 0.07);
+  --line-firm: rgba(255, 255, 255, 0.13);
+  --line-bright: rgba(255, 255, 255, 0.22);
+
+  /* Ink (all AA-or-better on the surfaces above). */
+  --ink-strong: #eef1f5;
+  --ink-base: #c7cdd6;
+  --ink-soft: #99a1ad;
+  --ink-faint: #6b7480;
+
+  /* Column accents — desaturated, equal-weight, distinguishable without shouting. */
+  --accent-pending: #d8a24a;
+  --accent-claimed: #6f9ce6;
+  --accent-blocked: #d97a59;
+  --accent-done: #66b585;
+  --accent-ur: #a98bd8;
+
+  /* Tinted accent backgrounds for badges/dots (very low alpha). */
+  --tint-pending: rgba(216, 162, 74, 0.14);
+  --tint-claimed: rgba(111, 156, 230, 0.14);
+  --tint-blocked: rgba(217, 122, 89, 0.14);
+  --tint-done: rgba(102, 181, 133, 0.14);
+  --tint-ur: rgba(169, 139, 216, 0.16);
+
+  --radius-card: 10px;
+  --radius-chip: 6px;
+  --radius-pill: 999px;
+
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03), 0 8px 24px rgba(0, 0, 0, 0.28);
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", "Menlo", "Consolas",
+    monospace;
+
+  --topbar-height: 68px;
+
+  /* Width of the docked detail panel. board-detail.js updates this custom property as
+     the user drags the resizer (and restores a persisted value on load); the
+     clamp() in .detail-drawer keeps any value sane for the current viewport. */
+  --detail-panel-width: 620px;
+
+  /* Durations view — Route A/B/C are ORDERED difficulty tiers, so they take a
+     single-hue ordinal ramp, never unrelated categorical hues. The invariant is
+     "heavier route sits further from the surface": this is the dark palette, so
+     C is the brightest step. Measured against --surface-1 (#131720): A 3.32:1,
+     B 6.00:1, C 13.55:1 — every step clears the 3:1 floor for a graphical
+     object, and adjacent steps stay 1.8:1+ apart from each other. Reusing these
+     steps unchanged on the light surface fails A, which is why the light block
+     re-steps rather than flipping. An unrouted legacy REQ is absence of data,
+     so it gets muted ink rather than a step on the ramp. */
+  --route-a: #256abf;
+  --route-b: #5598e7;
+  --route-c: #cde2fb;
+  --route-none: #8a929e;
+  --durations-category-1: #5fc1ff;
+  --durations-category-2: #f7aa4f;
+  --durations-category-3: #7edc92;
+  --durations-category-4: #e889b5;
+  --durations-category-5: #b99cff;
+  --durations-category-6: #69d2c6;
+  --durations-category-7: #e6ce68;
+  --durations-category-8: #f18170;
+  --durations-category-9: #92b5ff;
+  --durations-category-10: #d1a0e7;
+  --durations-category-11: #a4ce76;
+  --durations-category-12: #ffa5a5;
+  --durations-category-other: #b4bbc6;
+  /* Day columns in panels B and C — one measure each, so a single accent. */
+  --durations-bar: #e09462;
+  /* A reversed span is a broken stamp, not a fast REQ: it renders below the
+     zero line in the critical colour rather than being clamped to zero. */
+  --durations-critical: #e66767;
+  /* Timeline: the neutral blue the LEGEND's open-span swatch demonstrates with.
+     Bars themselves take their REQ's status accent (REQ-321) — the wait/work
+     pair this token once coloured is now one accent at two opacities. */
+  --timeline-work: #4d8fe0;
+  /* How pale the WAIT half of a bar is, per theme, and the two themes want
+     opposite things. These accents are bright on this dark surface, so a low
+     alpha pulls the wait away from the solid work while the dark page keeps it
+     visible; on the light surface the same accents are dark, so alpha there has
+     to stay high or the wait vanishes into the page. One number could not serve
+     both — measured, not guessed (REQ-321). */
+  --timeline-wait-alpha: 0.22;
+  /* Projected work is a forecast, so it takes a hue of its own rather than a
+     lighter shade of the measured one — a reader must not have to judge
+     saturation to tell a measurement from a guess. */
+  --timeline-projected: #9a7bc8;
+}
+
+/* ---------------------------------------------------------------------------
+   Light theme — selected automatically by the system setting
+   (prefers-color-scheme: light). Only the palette tokens are redefined; every
+   component rule reads them, so the whole board, calendar, drawer, and rendered
+   Markdown re-tone in one place. Column accents are darkened a step to hold
+   AA contrast on white. The top bar's background is the one element needing an
+   explicit override (it has a hardcoded translucent dark fill, and its controls
+   are token-driven so they re-tone automatically once the bar is light); that
+   rule lives at the END of this file so it wins on source order over the base
+   `.board-topbar`.
+   --------------------------------------------------------------------------- */
+@media (prefers-color-scheme: light) {
+  :root {
+    /* Ground + surfaces — calm cool-neutral off-white; cards lift to white. */
+    --bg-base: #f5f7fa;
+    --bg-rail: #e9edf2;
+    --surface-1: #ffffff;
+    --surface-2: #f1f4f8;
+    --surface-3: #e8ecf2;
+    --surface-hover: #dfe5ed;
+
+    /* Hairlines — cool slate ink at low alpha. */
+    --line-soft: rgba(17, 24, 39, 0.08);
+    --line-firm: rgba(17, 24, 39, 0.15);
+    --line-bright: rgba(17, 24, 39, 0.26);
+
+    /* Ink — slate, AA-or-better on the light surfaces above. */
+    --ink-strong: #161b24;
+    --ink-base: #39414f;
+    --ink-soft: #59636f;
+    --ink-faint: #6c7480;
+
+    /* Column accents — one step deeper so dots, bars, and accent text keep
+       contrast on white while holding the same hue identity as dark mode. */
+    --accent-pending: #8f5e10;
+    --accent-claimed: #3a6bc4;
+    --accent-blocked: #bd5138;
+    --accent-done: #3c875e;
+    --accent-ur: #7a59bd;
+
+    /* Durations ramp, re-stepped for the light surface rather than flipped.
+       Same invariant — heavier route further from the surface — which on white
+       means C is the darkest step. Measured against #ffffff: A 3.50:1,
+       B 6.26:1, C 13.25:1, with adjacent steps 1.79:1+ apart; all three also
+       clear 3:1 against --surface-2 (#f1f4f8), which is what the chart card
+       sits on. */
+    --route-a: #4f8bd6;
+    --route-b: #1f5fb4;
+    --route-c: #0d2f5e;
+    --route-none: #6c7480;
+    --durations-category-1: #1479b8;
+    --durations-category-2: #a65b00;
+    --durations-category-3: #237a3c;
+    --durations-category-4: #aa3d73;
+    --durations-category-5: #6546ab;
+    --durations-category-6: #08766d;
+    --durations-category-7: #7c6200;
+    --durations-category-8: #b04432;
+    --durations-category-9: #3565b8;
+    --durations-category-10: #7b4b9e;
+    --durations-category-11: #4d7828;
+    --durations-category-12: #a23e4d;
+    --durations-category-other: #59636f;
+    --durations-bar: #a4522a;
+    --durations-critical: #c0392b;
+    --timeline-work: #2f6fc0;
+    --timeline-wait-alpha: 0.45;
+    --timeline-projected: #7d57b0;
+
+    /* Tints behind badges/dots — accent hues, low alpha, visible on white. */
+    --tint-pending: rgba(143, 94, 16, 0.12);
+    --tint-claimed: rgba(58, 107, 196, 0.12);
+    --tint-blocked: rgba(189, 81, 56, 0.12);
+    --tint-done: rgba(60, 135, 94, 0.12);
+    --tint-ur: rgba(122, 89, 189, 0.14);
+
+    /* Shadows — soft and slate-tinted; faint top highlight instead of dark. */
+    --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.7), 0 6px 18px rgba(17, 24, 39, 0.09);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+/* The page is a fixed grid: top bar across the top, then board | resizer |
+   detail panel side by side (Jira-style split). The board — not the page — is
+   the scroll container, so opening or resizing the panel never hides content
+   behind an overlay; the board simply gets narrower. When the panel is hidden
+   its two columns collapse to zero and the board spans the full width. */
+body {
+  background-color: var(--bg-base);
+  color: var(--ink-base);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  overflow: hidden;
+}
+
+/* While the divider is being dragged: keep the col-resize cursor everywhere and
+   stop the drag from selecting board text. board-detail.js toggles this class. */
+body.is-resizing-detail {
+  cursor: col-resize;
+  user-select: none;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  background: var(--surface-3);
+  color: var(--ink-strong);
+  padding: 10px 16px;
+  border-radius: 0 0 8px 0;
+  z-index: 50;
+}
+.skip-link:focus {
+  left: 0;
+}
+
+/* --------------------------------------------------------------------------
+   Top bar
+   -------------------------------------------------------------------------- */
+
+.board-topbar {
+  grid-column: 1 / -1;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: var(--topbar-height);
+  padding: 12px 28px;
+  background-color: rgba(12, 14, 18, 0.88);
+  backdrop-filter: saturate(140%) blur(12px);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+/* One row that never wraps, so the bar keeps its height whatever the controls
+   beside it do. Baselines rather than centres: the 18px wordmark and the 12px
+   project and clock sit on one writing line.
+
+   It keeps its natural width, because the controls beside it are the side that
+   gives (see `.board-controls` below). `min-width: 0` is the floor removal, not
+   the mechanism: it only matters if the identity alone were ever wider than the
+   bar, and it lets the project name ellipsise there instead of pushing the
+   controls off-screen, where `body { overflow: hidden }` puts them out of reach
+   with no scrollbar. That was the shape measured at 800px, where this bar's
+   content wanted 905px. */
+.board-identity {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.board-identity-dot {
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.board-generated-clock {
+  font-size: 12px;
+  color: var(--ink-faint);
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.board-wordmark {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--ink-strong);
+  font-family: var(--font-mono);
+}
+
+.board-wordmark-mark {
+  color: var(--ink-faint);
+  font-weight: 500;
+}
+
+/* The one part of the identity that may be arbitrarily long — every other part is
+   fixed text — so it is the one part with a ceiling. Past it the name truncates
+   with an ellipsis instead of widening the nowrap line until the controls run off
+   the viewport, where `body { overflow: hidden }` puts them out of reach with no
+   scrollbar. The cap is generous enough that this repo's own name, and any name of
+   ordinary length, is never touched. */
+.board-project {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-strong);
+  font-family: var(--font-mono);
+  letter-spacing: 0.01em;
+  max-width: 28ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The whole stamp — "Generated <date> <time> UTC" plus the age board.js keeps
+   ticking beside it. It is taken out of the visible line, not out of the page:
+   a screen reader still reads it, and board-controls.js copies it into the
+   identity line's tooltip. Clipped rather than display:none, which would hide
+   it from assistive tech too. */
+.board-generated {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* `flex: 1 1 0` is what makes the controls the side that gives. Their natural flex
+   base is their UNWRAPPED width — every group on one line, far wider than the bar —
+   so with an auto basis the row is always in deficit and flexbox shrinks the
+   identity too, ellipsising a project name that had room beside it. A zero basis
+   makes them take the space the identity does not want and wrap inside it, which is
+   what they already do. Row axis only: the stacking block below restores an auto
+   basis, where `1 1 0` would be a zero HEIGHT. */
+.board-controls {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  flex: 1 1 0;
+}
+
+/* Below this width the identity and the controls no longer fit beside each other,
+   so the bar stacks and both stay reachable. It used to stack only below 761px,
+   which left the whole 761-999px band laying them out side by side and clipping
+   whatever ran past the viewport. 999px is the width the durations chart already
+   collapses at, reused rather than inventing a second desktop breakpoint. The
+   one-line bar is a wide-screen affordance; the stacked bar is the correct layout
+   here, not a fallback. */
+@media (max-width: 999px) {
+  .board-topbar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .board-controls {
+    justify-content: flex-start;
+    flex: 0 1 auto;
+  }
+}
+
+.control-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background-color: var(--surface-1);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-pill);
+}
+
+.control-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-faint);
+  padding: 0 8px 0 6px;
+}
+
+.control-button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 550;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.control-button:hover {
+  color: var(--ink-strong);
+  background-color: var(--surface-2);
+}
+.control-button.is-active {
+  background-color: var(--surface-3);
+  color: var(--ink-strong);
+  box-shadow: inset 0 0 0 1px var(--line-firm);
+}
+.control-button:focus-visible {
+  outline: 2px solid var(--accent-claimed);
+  outline-offset: 2px;
+}
+
+/* Shared filter bar — search box + domain/status selects, styled like the
+   surrounding pill groups. */
+.control-group-filters {
+  gap: 6px;
+  padding: 4px 6px;
+}
+.filter-search {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ink-strong);
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 10px;
+  width: 170px;
+  border-radius: var(--radius-pill);
+}
+.filter-search::placeholder {
+  color: var(--ink-faint);
+}
+.filter-search:focus-visible {
+  outline: 2px solid var(--accent-claimed);
+  outline-offset: -1px;
+}
+.filter-select {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 550;
+  padding: 6px 10px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  max-width: 150px;
+}
+.filter-select:hover {
+  color: var(--ink-strong);
+  background-color: var(--surface-2);
+}
+.filter-select:focus-visible {
+  outline: 2px solid var(--accent-claimed);
+  outline-offset: -1px;
+}
+.filter-select option {
+  color: initial;
+  background-color: initial;
+}
+
+/* --------------------------------------------------------------------------
+   View panels
+   -------------------------------------------------------------------------- */
+
+.board-main {
+  grid-row: 2;
+  grid-column: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 24px 28px 56px;
+  outline: none;
+  /* The board is a size container so the kanban columns can respond to the
+     width the detail panel leaves them, not to the viewport — see the
+     @container rules in the responsive section. */
+  container-type: inline-size;
+}
+
+/* Data warnings banner (duplicate REQ ids, unrecognized statuses) — rendered
+   by board-cards.js only when the data island carries warnings. */
+.board-warnings {
+  margin: 0 0 20px;
+  padding: 12px 16px;
+  border: 1px solid var(--accent-blocked);
+  border-radius: var(--radius-card);
+  background-color: var(--tint-blocked);
+  color: var(--ink-base);
+}
+.board-warnings-title {
+  color: var(--accent-blocked);
+}
+.board-warnings-list {
+  margin: 6px 0 0;
+  padding-left: 20px;
+}
+
+/* Notes strip (do-work/notes.md) — hand-written next-step hints, not tickets.
+   Deliberately quieter than a card: a flat surface with a hairline, no shadow
+   and no accent bar, so it reads as marginalia above the queue rather than as a
+   fifth column. Collapsible, open by default. */
+.board-notes {
+  margin: 0 0 20px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-card);
+  background-color: var(--surface-1);
+}
+.board-notes-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+  letter-spacing: 0.02em;
+}
+.board-notes-summary::-webkit-details-marker {
+  display: none;
+}
+.board-notes-summary:focus-visible {
+  outline: 2px solid var(--accent-claimed);
+  outline-offset: -2px;
+  border-radius: var(--radius-card);
+}
+.board-notes-title {
+  color: var(--ink-strong);
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.board-notes-count {
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background-color: var(--surface-3);
+  color: var(--ink-base);
+  font-variant-numeric: tabular-nums;
+}
+/* The source path is orientation, not content — it yields first when narrow. */
+.board-notes-source {
+  margin-left: auto;
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+.board-notes-list {
+  margin: 0;
+  padding: 2px 16px 14px;
+  list-style: none;
+}
+.board-note {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  padding: 6px 0;
+  border-top: 1px solid var(--line-soft);
+  color: var(--ink-base);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.board-note-date {
+  flex: none;
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+}
+.board-note-text {
+  min-width: 0;
+}
+
+@container (max-width: 640px) {
+  .board-notes-source {
+    display: none;
+  }
+  .board-note {
+    flex-direction: column;
+    gap: 2px;
+  }
+}
+
+/* Completion anomalies strip — terminal REQs whose completion instant cannot
+   be resolved. Loud on purpose (same alarm palette as the warnings banner):
+   these are bookkeeping bugs to fix, so the strip stays visible in every view
+   and never hides behind the recent-window toggle or a filter. */
+.board-anomalies {
+  margin: 0 0 20px;
+  padding: 12px 16px;
+  border: 1px solid var(--accent-blocked);
+  border-radius: var(--radius-card);
+  background-color: var(--tint-blocked);
+  color: var(--ink-base);
+}
+.board-anomalies-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.board-anomalies-title {
+  color: var(--accent-blocked);
+  font-size: 0.82rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.board-anomalies-count {
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background-color: var(--surface-3);
+  color: var(--ink-base);
+  font-variant-numeric: tabular-nums;
+}
+.board-anomalies-hint {
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+}
+.board-anomalies-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.board-anomaly-reason {
+  margin: 6px 0 0;
+  color: var(--accent-blocked);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+/* Verify findings — the slim band (REQ-589). Not a card and not the anomalies
+   strip's palette: a 3 px amber edge on a quiet surface, one line high while
+   closed. The whole strip is a disclosure whose summary IS that line — the label,
+   the counts, every finding's subject with its weight dot, and one Show control —
+   and whose content is one row per finding. Each row is a disclosure of its own,
+   because a remedy is read after deciding to act: what stays on screen is only
+   what a reader scans. The REQ-579/REQ-588 rows this replaces printed every
+   subject heading, detail and remedy at once, which is what made the strip huge. */
+.board-findings {
+  margin: 0 0 16px;
+  padding: 5px 12px;
+  border: 1px solid var(--line-soft);
+  border-left: 3px solid var(--accent-pending);
+  border-radius: 8px;
+  background-color: var(--surface-2);
+  color: var(--ink-base);
+}
+.board-findings-strip > summary {
+  list-style: none;
+  cursor: pointer;
+}
+/* WebKit and Blink draw a marker from a pseudo-element that `list-style` above
+   never reaches, so both spellings are needed to remove one triangle. */
+.board-findings-strip > summary::-webkit-details-marker {
+  display: none;
+}
+.board-findings-strip > summary:focus-visible {
+  outline: 2px solid var(--accent-claimed);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.board-findings-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 24px;
+}
+/* The subject list is the ONLY part of the closed line allowed to give way.
+   Everything else on that line is a fixed label, so each one holds its width and
+   its own line: without this the flex row shrinks the count first and prints "6"
+   above "findings", and a crowded queue turns the one-line band into three. */
+.board-findings-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-soft);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  flex: none;
+}
+.board-findings-label svg {
+  width: 13px;
+  height: 13px;
+  color: var(--accent-pending);
+}
+.board-findings-count {
+  color: var(--ink-soft);
+  font-size: 0.76rem;
+  white-space: nowrap;
+  flex: none;
+}
+/* The weight channel, and the only one: amber for a finding a human resolves,
+   green for one `do-work cleanup` fixes, grey for a probe that never ran. Those
+   are the producer's own two flags — no severity scale is invented here. */
+.board-findings-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: var(--accent-pending);
+  flex: none;
+}
+.board-findings-dot-fixable {
+  background-color: var(--accent-done);
+}
+.board-findings-dot-skipped {
+  background-color: var(--ink-faint);
+}
+/* The subject is an identifier — a worktree name, a REQ id, a path — so it keeps
+   the mono face and never shrinks; the detail beside it is what gives way. */
+.board-findings-subject {
+  color: var(--ink-strong);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  flex: none;
+}
+.board-findings-category {
+  color: var(--ink-faint);
+  font-size: 0.68rem;
+  flex: none;
+}
+.board-findings-fixable {
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background-color: var(--tint-done);
+  color: var(--accent-done);
+  font-size: 0.64rem;
+  line-height: 1.7;
+  /* Never break "cleanup can fix" across lines — half a phrase reads as a
+     truncated sentence rather than a label (REQ-285). */
+  white-space: nowrap;
+  flex: none;
+}
+/* Clipped to the line while the row is closed, wrapped once it is open: a closed
+   row is scanned, an open one is read. */
+.board-findings-detail {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--ink-soft);
+  font-size: 0.76rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.board-findings-detail code {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+
+/* The closed line's subject list: every finding named once, so a reader who never
+   opens the band still knows what verify is talking about. It gives way to the
+   rows, which carry the same subjects with more beside them. */
+.board-findings-subject-list {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-width: 0;
+  margin-left: 4px;
+}
+.board-findings-subject-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.board-findings-subject-list .board-findings-subject {
+  color: var(--ink-base);
+  font-weight: 500;
+}
+.board-findings-toggle {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px 2px 10px;
+  border: 1px solid var(--line-firm);
+  border-radius: var(--radius-pill);
+  background-color: var(--surface-1);
+  color: var(--ink-base);
+  font-size: 0.7rem;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+  flex: none;
+}
+.board-findings-toggle svg {
+  width: 11px;
+  height: 11px;
+  color: var(--ink-soft);
+}
+.board-findings-strip > summary:hover .board-findings-toggle {
+  background-color: var(--surface-hover);
+}
+/* Two labels, one control: each is hidden in the state the other names, so the
+   button reads Show while the band is closed and Hide while it is open. Written
+   as CSS rather than as a renderer branch because the browser already owns the
+   open state — a second copy of it in JavaScript is a second thing to keep true. */
+.board-findings-strip[open] .board-findings-toggle-closed,
+.board-findings-strip:not([open]) .board-findings-toggle-open {
+  display: none;
+}
+.board-findings-strip[open] .board-findings-subject-list {
+  display: none;
+}
+.board-findings-strip[open] .board-findings-toggle svg {
+  transform: rotate(180deg);
+}
+
+.board-findings-rows {
+  margin: 2px 0 1px;
+}
+/* The two row hosts are pass-through: their rows are laid out by the list above,
+   so findings and skipped probes read as one list. See the template on why the
+   hosts exist at all and why neither may be given the hidden attribute. */
+.board-findings-group {
+  display: contents;
+}
+.board-findings-row > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+  padding: 0 8px 0 6px;
+  border-radius: 6px;
+  list-style: none;
+  cursor: pointer;
+}
+.board-findings-row > summary::-webkit-details-marker {
+  display: none;
+}
+.board-findings-row > summary:hover {
+  background-color: var(--surface-hover);
+}
+.board-findings-row > summary:focus-visible {
+  outline: 2px solid var(--accent-claimed);
+  outline-offset: -2px;
+}
+/* Transform only — it runs on the compositor, and the shared
+   prefers-reduced-motion rule at the end of this file already stills it. */
+.board-findings-chevron {
+  width: 12px;
+  height: 12px;
+  color: var(--ink-faint);
+  flex: none;
+  transition: transform 120ms ease;
+}
+.board-findings-row[open] .board-findings-chevron {
+  transform: rotate(90deg);
+}
+.board-findings-row[open] .board-findings-detail {
+  white-space: normal;
+}
+/* The remedy: inset under its own row, behind that row's own click, with the
+   band's accent as its rule so it reads as the answer to the line above. */
+.board-findings-remedy {
+  margin: 0 8px 8px 29px;
+  padding: 6px 10px;
+  border-left: 2px solid var(--accent-pending);
+  border-radius: 0 6px 6px 0;
+  background-color: var(--surface-1);
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+.board-findings-remedy-label {
+  margin-right: 4px;
+  color: var(--ink-base);
+  font-weight: 600;
+}
+
+.view-panel {
+  display: none;
+}
+.view-panel.is-active {
+  display: block;
+}
+
+/* --------------------------------------------------------------------------
+   Kanban columns
+   -------------------------------------------------------------------------- */
+
+.kanban-columns {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(248px, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+.kanban-column {
+  --column-accent: var(--ink-faint);
+  --column-tint: var(--surface-3);
+  background-color: var(--surface-1);
+  border: 1px solid var(--line-soft);
+  border-radius: 14px;
+  padding: 0;
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+}
+.kanban-column[data-column="pending"] {
+  --column-accent: var(--accent-pending);
+  --column-tint: var(--tint-pending);
+}
+.kanban-column[data-column="claimed"] {
+  --column-accent: var(--accent-claimed);
+  --column-tint: var(--tint-claimed);
+}
+.kanban-column[data-column="needs-input"] {
+  --column-accent: var(--accent-blocked);
+  --column-tint: var(--tint-blocked);
+}
+.kanban-column[data-column="recently-done"] {
+  --column-accent: var(--accent-done);
+  --column-tint: var(--tint-done);
+}
+
+.column-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--line-soft);
+  position: relative;
+}
+.column-header::before {
+  content: "";
+  position: absolute;
+  left: 16px;
+  top: 0;
+  width: 26px;
+  height: 2px;
+  background-color: var(--column-accent);
+  border-radius: 0 0 2px 2px;
+}
+
+.column-title {
+  margin: 0;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--ink-soft);
+}
+
+.column-count {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--column-accent);
+  background-color: var(--column-tint);
+  border-radius: var(--radius-pill);
+  padding: 2px 9px;
+  min-width: 24px;
+  text-align: center;
+}
+
+.column-copy {
+  appearance: none;
+  border: 1px solid var(--line-firm);
+  background-color: var(--surface-2);
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  padding: 5px 7px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+.column-copy:hover:not(:disabled) {
+  color: var(--ink-strong);
+  background-color: var(--surface-3);
+}
+.column-copy:focus-visible {
+  outline: 2px solid var(--column-accent);
+  outline-offset: 2px;
+}
+.column-copy:disabled {
+  color: var(--ink-faint);
+  border-color: var(--line-soft);
+  cursor: default;
+  opacity: 0.7;
+}
+.column-copy.is-copied {
+  color: var(--accent-done);
+  border-color: currentColor;
+}
+.column-copy.is-copy-failed {
+  color: var(--accent-blocked);
+  border-color: currentColor;
+}
+
+.column-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  flex: 1;
+}
+
+.column-empty {
+  color: var(--ink-faint);
+  font-size: 13px;
+  font-style: italic;
+  padding: 18px 4px;
+  text-align: center;
+}
+
+/* Pending sub-groups (Ready / Waiting / Earmarked). Rendered only when at least
+   one pending REQ is waiting or earmarked — otherwise the column stays a flat list. */
+.pending-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pending-group + .pending-group {
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+.pending-group-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.pending-group-count {
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --------------------------------------------------------------------------
+   Cards
+   -------------------------------------------------------------------------- */
+
+.req-card {
+  --card-accent: var(--column-accent, var(--ink-faint));
+  --card-tint: var(--surface-3);
+  position: relative;
+  text-align: left;
+  width: 100%;
+  appearance: none;
+  background-color: var(--surface-2);
+  border: 1px solid var(--line-soft);
+  border-left: 3px solid var(--card-accent);
+  border-radius: var(--radius-card);
+  padding: 13px 15px 14px;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  transition: border-color 120ms ease, background-color 120ms ease,
+    transform 120ms ease;
+}
+.req-card:hover {
+  background-color: var(--surface-hover);
+  border-color: var(--line-firm);
+  border-left-color: var(--card-accent);
+  transform: translateY(-1px);
+}
+.req-card:focus-visible {
+  outline: 2px solid var(--accent-claimed);
+  outline-offset: 2px;
+}
+
+/* Status identity belongs to the card, not its current column or lens. The
+   body stays neutral while the rail, dot, and pill share these semantic tokens. */
+.req-card[data-status="pending"] {
+  --card-accent: var(--accent-pending);
+  --card-tint: var(--tint-pending);
+}
+.req-card[data-status="claimed"] {
+  --card-accent: var(--accent-claimed);
+  --card-tint: var(--tint-claimed);
+}
+.req-card[data-status="pending-answers"],
+.req-card[data-status="blocked"],
+.req-card[data-status="blocked-archive-collision"],
+.req-card[data-status="blocked-dependency-cycle"],
+.req-card[data-status="failed"] {
+  --card-accent: var(--accent-blocked);
+  --card-tint: var(--tint-blocked);
+}
+.req-card[data-status="completed"],
+.req-card[data-status="completed-with-issues"] {
+  --card-accent: var(--accent-done);
+  --card-tint: var(--tint-done);
+}
+.req-card[data-status="cancelled"] {
+  --card-accent: var(--ink-faint);
+  --card-tint: var(--surface-3);
+}
+.req-card.is-status-unrecognized {
+  --card-accent: var(--accent-blocked);
+  --card-tint: var(--tint-blocked);
+}
+
+.req-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.req-card-id {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--ink-base);
+}
+
+.req-card-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 1.35;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background-color: var(--card-tint);
+  color: var(--ink-soft);
+  text-transform: lowercase;
+  letter-spacing: 0.02em;
+}
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: var(--card-accent);
+  flex: none;
+}
+
+/* Unrecognized status — outside the Schema Read Contract vocabulary, parked in
+   Needs input / Blocked by bucketColumns. Highlighted so it reads as a data
+   defect to fix, not a normal blocked ticket; the drawer carries the fix prompt. */
+.req-card-status.is-status-unrecognized {
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+.req-card-status.is-status-unrecognized .status-dot {
+  background-color: var(--card-accent);
+}
+.status-invalid-flag {
+  margin-left: 4px;
+  padding: 1px 6px;
+  border: 1px solid var(--accent-blocked);
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent-blocked);
+  background-color: var(--tint-blocked);
+}
+.detail-status-invalid {
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent-blocked);
+  font-weight: 600;
+}
+
+/* Cancelled (won't-do) — terminally resolved, so it shares the done column,
+   but visibly NOT a success: struck-through muted title and grey status cues. */
+.req-card[data-status="cancelled"] .req-card-title {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+  color: var(--ink-soft);
+}
+.req-card-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 520;
+  line-height: 1.38;
+  color: var(--ink-strong);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.req-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Badges wrap instead of overflowing the card: long values (a blocked_by
+   condition, an overlap id list) break onto extra lines within the pill. */
+.badge {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 11px;
+  line-height: 1.35;
+  padding: 3px 8px;
+  border-radius: var(--radius-chip);
+  border: 1px solid var(--line-soft);
+  background-color: var(--surface-3);
+  color: var(--ink-soft);
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.badge-label {
+  color: var(--ink-faint);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  flex: none;
+}
+.badge-domain {
+  color: var(--ink-base);
+}
+.badge-ur {
+  color: var(--accent-ur);
+  background-color: var(--tint-ur);
+  border-color: rgba(169, 139, 216, 0.28);
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+.badge-route {
+  font-family: var(--font-mono);
+}
+.badge-priority {
+  font-family: var(--font-mono);
+  font-weight: 650;
+  padding-block: 2px;
+}
+.badge-priority-now {
+  color: var(--accent-pending);
+  background-color: var(--tint-pending);
+  border-color: rgba(216, 162, 74, 0.3);
+}
+.badge-priority-later {
+  color: var(--ink-soft);
+  background-color: var(--surface-3);
+  border-color: var(--line-firm);
+}
+/* "unblocks N" — this REQ is what N unresolved REQs are waiting on. Carries the
+   done accent: landing it is what turns other cards green. */
+.badge-unblocks {
+  color: var(--accent-done);
+  background-color: var(--tint-done);
+  border-color: rgba(102, 181, 133, 0.28);
+  font-variant-numeric: tabular-nums;
+}
+/* "overlaps REQ-N, REQ-M" — another pending/claimed REQ's declared write_set
+   could touch the same files. Carries the pending accent, not the blocked one:
+   contention is something to schedule around, not a failure. Display only —
+   the ids come from the Go annotation and nothing on the board branches on
+   them. Truncated in JS with the full list in the tooltip. */
+.badge-write-overlap {
+  color: var(--accent-pending);
+  background-color: var(--tint-pending);
+  border-color: rgba(216, 162, 74, 0.3);
+  font-family: var(--font-mono);
+  max-width: 100%;
+}
+/* "assigned <session>" — the advisory cooperative claim marker: this REQ is
+   earmarked for a named session. Neutral/muted rather than an accent colour, on
+   purpose: it is somebody's intention, not a state of the work, and it must not
+   read as urgently as blocked or as encouragingly as done. Rendered verbatim
+   (session names have no canonical vocabulary), truncated in JS with the full
+   value in the tooltip. Beyond this badge the board uses it only to place a
+   pending card under Pending → Earmarked. */
+.badge-assigned {
+  color: var(--ink-soft);
+  background-color: var(--surface-3);
+  border-color: var(--line-firm);
+  font-family: var(--font-mono);
+  max-width: 100%;
+}
+/* "effort-mechanical" — the effort_estimate triage bit: this REQ is a small
+   mechanical fix. Only that value chips (effort-substantive is the default and
+   would be noise on every card). Neutral/muted like .badge-assigned: it
+   describes the work's size, not a state, and must not compete with
+   blocked/done accents. Display only — nothing on the board branches on it. */
+.badge-effort-estimate {
+  color: var(--ink-soft);
+  background-color: var(--surface-3);
+  border-color: var(--line-firm);
+  font-style: italic;
+}
+/* The impact token — whether anyone would ever notice the work. Chips for every
+   value except the impact-user-visible default. Deliberately the same
+   neutral/muted treatment as .badge-effort-estimate and .badge-assigned,
+   including impact-critical: this badge describes the work's worth, not a state,
+   and giving the critical value the blocked accent would put a red mark on a
+   card whose pipeline state is fine — exactly the confusion the accent colours
+   exist to avoid. Display only — nothing on the board branches on it. */
+.badge-impact {
+  color: var(--ink-soft);
+  background-color: var(--surface-3);
+  border-color: var(--line-firm);
+  font-style: italic;
+}
+/* Sweep chip — one REQ holding many instances; the open/total count is what
+   keeps queue depth honest under fold-first. Same neutral treatment as the
+   other classification badges. Display only — nothing branches on it. */
+.badge-sweep {
+  color: var(--ink-soft);
+  background-color: var(--surface-3);
+  border-color: var(--line-firm);
+}
+/* Completion anomaly — broken completion bookkeeping (see the strip styles
+   above). Marks the card wherever it renders, not just inside the strip. */
+.badge-completion-anomaly {
+  color: var(--accent-blocked);
+  background-color: var(--tint-blocked);
+  border-color: var(--accent-blocked);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.req-card.is-completion-anomaly {
+  border-color: var(--accent-blocked);
+}
+/* Future-dated frontmatter stamp — a *_at field parsed later than the board's
+   generation time (+2min skew), the signature of a stamp that was not read from
+   the clock (board-core.js's futureStampCauseText names both causes). Pairs with
+   the stopwatch's "⚠ clock skew" marker so a bad stamp never renders as a
+   silently frozen timer. */
+.badge-future-timestamp {
+  color: var(--accent-blocked);
+  border-color: rgba(217, 122, 89, 0.4);
+  font-weight: 600;
+}
+/* "blocked by <condition>" — waiting on an external condition (status: blocked).
+   Shares the Needs-input/Blocked column and its accent; the label names the
+   condition (CSS fits the text to the card; the tooltip keeps the full string). */
+.badge-blocked {
+  color: var(--accent-blocked);
+  background-color: var(--tint-blocked);
+  border-color: var(--accent-blocked);
+  font-weight: 600;
+  max-width: 100%;
+  min-width: 0;
+}
+.badge-blocked-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.req-card-deps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.dep-chip {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-soft);
+  background-color: var(--surface-1);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-chip);
+  padding: 3px 7px;
+}
+/* A dependency that has landed recedes; one that has not is what holds the card
+   back, so it carries the blocked accent. */
+.dep-chip.is-met {
+  color: var(--ink-faint);
+  text-decoration: line-through;
+  text-decoration-color: var(--line-bright);
+}
+.dep-chip.is-unmet {
+  color: var(--accent-blocked);
+  background-color: var(--tint-blocked);
+  border-color: rgba(217, 122, 89, 0.28);
+}
+.dep-chip-lead {
+  color: var(--ink-faint);
+  font-family: var(--font-sans);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.req-card-completed {
+  font-size: 11px;
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+}
+
+/* Ticking "6min ago" companion rendered next to every absolute instant. */
+.relative-time {
+  color: var(--ink-faint);
+  opacity: 0.85;
+  white-space: nowrap;
+}
+
+.relative-time::before {
+  content: "· ";
+}
+
+/* Elapsed-span reading ("4m 07s") — tabular digits so the digits sit in place
+   instead of jittering the line width. Two kinds of node wear this class: the
+   ticking stopwatch on an actively claimed ticket, and the FINISHED
+   claim-to-completion span on a done card, which carries no data-instant-ms and
+   is therefore never rewritten by the ticker. */
+.elapsed-duration {
+  color: var(--ink-faint);
+  opacity: 0.85;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.elapsed-duration::before {
+  content: "· ";
+}
+
+/* Completion companions keep the smaller, lighter type hierarchy without
+   fading below readable contrast on either theme's page or card background. */
+.req-card:is([data-status="completed"], [data-status="completed-with-issues"], [data-status="cancelled"])
+  .req-card-completed :is(.relative-time, .elapsed-duration) {
+  color: var(--ink-soft);
+  opacity: 1;
+}
+
+/* --------------------------------------------------------------------------
+   By-UR lens
+   -------------------------------------------------------------------------- */
+
+.user-request-lens {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.ur-group {
+  background-color: var(--surface-1);
+  border: 1px solid var(--line-soft);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.ur-group-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  appearance: none;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line-soft);
+  color: inherit;
+  font: inherit;
+  padding: 14px 18px;
+  cursor: pointer;
+}
+.ur-group-head:hover {
+  background-color: var(--surface-2);
+}
+.ur-group-head:focus-visible {
+  outline: 2px solid var(--accent-ur);
+  outline-offset: -2px;
+}
+
+.ur-id {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--accent-ur);
+  background-color: var(--tint-ur);
+  border-radius: var(--radius-chip);
+  padding: 3px 9px;
+  flex: none;
+}
+.ur-title {
+  color: var(--ink-strong);
+  font-weight: 520;
+  font-size: 14px;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ur-count {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-faint);
+  flex: none;
+}
+.ur-synthetic {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent-pending);
+  border: 1px solid rgba(216, 162, 74, 0.32);
+  border-radius: var(--radius-chip);
+  padding: 2px 6px;
+}
+
+.ur-group-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+  padding: 16px 18px 18px;
+}
+
+/* URs only: the same lens with its REQ cards folded away. The header row splits
+   into the fold toggle (the header itself) and a separate drawer control, so
+   one element never means two things, and the whole list tightens up — the
+   point of this reading is seeing many user requests at once. */
+.user-request-lens.is-folded {
+  gap: 8px;
+}
+.ur-group-row {
+  display: flex;
+  align-items: stretch;
+}
+.ur-group-row .ur-group-head {
+  border-bottom: 0;
+}
+.user-request-lens.is-folded .ur-group-head {
+  padding: 9px 14px;
+}
+.ur-group-row + .ur-group-cards {
+  border-top: 1px solid var(--line-soft);
+}
+
+.ur-fold-marker {
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1;
+  flex: none;
+  transition: transform 120ms ease;
+}
+.ur-group-head[aria-expanded="true"] .ur-fold-marker {
+  transform: rotate(90deg);
+}
+
+.ur-group-detail {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  border-left: 1px solid var(--line-soft);
+  color: var(--ink-faint);
+  font: inherit;
+  font-size: 12px;
+  padding: 0 14px;
+  cursor: pointer;
+  flex: none;
+}
+.ur-group-detail:hover {
+  background-color: var(--surface-2);
+  color: var(--ink-strong);
+}
+.ur-group-detail:focus-visible {
+  outline: 2px solid var(--accent-ur);
+  outline-offset: -2px;
+}
+
+/* REQ-486: the whole-UR progress strip. Its OWN row inside .ur-group, between
+   the head row and the card grid, never inside .ur-group-head — the head is a
+   <button>, so anything in it joins the fold control's accessible name, and
+   .ur-title is a `flex: 1` ellipsised line that flex-wrap on the head would
+   compress instead of breaking. A dedicated wrapping row behaves the same at
+   320px as at 1280px. The strip stays visible while the group is collapsed:
+   folding removes the card grid and nothing else.
+
+   Disclosure ("at least", "~", "unavailable", "N excluded") is carried by words
+   and symbols only. A fainter ink tone is not a second channel on this board —
+   --ink-faint against --ink-soft measures 1.29:1 in light and 1.82:1 in dark —
+   so both tones used here clear 4.5:1 against the page ground in both themes. */
+.ur-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 18px;
+  padding: 9px 18px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 12px;
+}
+.ur-summary-metric {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.ur-summary-label {
+  color: var(--ink-soft);
+}
+.ur-summary-value {
+  font-family: var(--font-mono);
+  color: var(--ink-strong);
+}
+
+/* The same five figures as drawer meta rows. Only the container differs — the
+   text comes from the one shared metric list. */
+.detail-summary-value {
+  font-family: var(--font-mono);
+  color: var(--ink-strong);
+}
+
+/* Empty state and the "n resolved URs hidden" footer for the by-UR lens. */
+.ur-lens-empty {
+  color: var(--ink-faint);
+  font-size: 14px;
+  padding: 32px 4px;
+  text-align: center;
+}
+.ur-lens-hidden-note {
+  color: var(--ink-faint);
+  font-size: 12px;
+  padding: 12px 4px 0;
+  text-align: center;
+}
+
+/* --------------------------------------------------------------------------
+   Calendar
+   -------------------------------------------------------------------------- */
+
+.calendar-intro {
+  margin-bottom: 18px;
+}
+.calendar-heading {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink-strong);
+}
+.calendar-subhead {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-faint);
+  /* Carries the same count segments as a day label, so it wraps the same way. */
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 14px;
+  row-gap: 1px;
+}
+
+.calendar-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.calendar-day {
+  display: grid;
+  grid-template-columns: 168px 1fr;
+  gap: 22px;
+  padding: 18px 0;
+  border-top: 1px solid var(--line-soft);
+}
+.calendar-day:last-child {
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.calendar-day-label {
+  /* Sticks within .board-main (the scroll container), which starts below the
+     top bar — so no top-bar offset is needed here. */
+  position: sticky;
+  top: 16px;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.calendar-day-weekday {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-faint);
+}
+.calendar-day-date {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink-strong);
+  font-family: var(--font-mono);
+}
+/* The queued band is not a day, so its label reads as a standing section rather
+   than a date: no mono date face, and a pending-accent rule marking the boundary
+   between "not started" and the dated history below it. */
+.calendar-day[data-day-key="queued"] {
+  border-top: none;
+  border-bottom: 1px solid var(--line-firm);
+}
+.calendar-day[data-day-key="queued"] .calendar-day-date,
+.calendar-day[data-day-key="undated"] .calendar-day-date {
+  font-family: var(--font-sans);
+  font-size: 14px;
+}
+.calendar-day[data-day-key="queued"] .calendar-day-weekday {
+  color: var(--accent-pending);
+}
+
+/* Per-day status breakdown ("12 done · 2 cancelled"). The same markup renders
+   the subhead, so the summary line doubles as this view's colour key. */
+/* Flex so a wrap can only fall BETWEEN segments, never inside one ("1 needs /
+   answers"). The segments carry no separator character: each is already a
+   distinct colour, and any separator glued to a segment strands at the end of a
+   wrapped line while a free-standing one wraps onto a line of its own. */
+.calendar-day-count {
+  font-size: 12px;
+  color: var(--ink-faint);
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 12px;
+  row-gap: 1px;
+}
+.calendar-count-part[data-status-group="done"],
+.calendar-count-part[data-status-group="with-issues"] {
+  color: var(--accent-done);
+}
+.calendar-count-part[data-status-group="claimed"] {
+  color: var(--accent-claimed);
+}
+.calendar-count-part[data-status-group="pending"] {
+  color: var(--accent-pending);
+}
+.calendar-count-part[data-status-group="needs-answers"],
+.calendar-count-part[data-status-group="blocked"],
+.calendar-count-part[data-status-group="failed"],
+.calendar-count-part[data-status-group="unrecognized"] {
+  color: var(--accent-blocked);
+}
+.calendar-count-part[data-status-group="cancelled"] {
+  color: var(--ink-faint);
+}
+
+.calendar-day-entries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-content: flex-start;
+}
+
+.calendar-chip {
+  /* Both overridden per status below. Muted ink is the accent fallback for an
+     entry whose status did not reach the client; routing the body colour through
+     a variable (rather than setting background-color per status) keeps the
+     :hover rule below winning for every status. */
+  --chip-accent: var(--ink-soft);
+  --chip-surface: var(--surface-2);
+  appearance: none;
+  font: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 320px;
+  background-color: var(--chip-surface);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-chip);
+  padding: 6px 10px;
+  color: var(--ink-base);
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+.calendar-chip:hover {
+  background-color: var(--surface-hover);
+  border-color: var(--line-firm);
+}
+.calendar-chip:focus-visible {
+  outline: 2px solid var(--chip-accent);
+  outline-offset: 2px;
+}
+.calendar-chip-id {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--chip-accent);
+  flex: none;
+}
+.calendar-chip-title {
+  font-size: 12px;
+  color: var(--ink-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Chip status identity, mirroring .req-card[data-status] above so the two views
+   never disagree about what a colour means. Statuses are enumerated, not
+   prefix-matched (see calendarCountGroups in board-calendar.js). `abandoned`,
+   `canceled`, `wont-do` and `wontfix` all arrive here as `cancelled` —
+   normalizeStatus collapses them before the board ever sees them. The fallback
+   is muted ink, for an entry whose status did not survive the trip. */
+.calendar-chip[data-status="completed"],
+.calendar-chip[data-status="completed-with-issues"] {
+  --chip-accent: var(--accent-done);
+}
+.calendar-chip[data-status="claimed"] {
+  --chip-accent: var(--accent-claimed);
+}
+.calendar-chip[data-status="pending"] {
+  --chip-accent: var(--accent-pending);
+}
+.calendar-chip[data-status="pending-answers"],
+.calendar-chip[data-status="blocked"],
+.calendar-chip[data-status="blocked-archive-collision"],
+.calendar-chip[data-status="blocked-dependency-cycle"],
+.calendar-chip[data-status="failed"],
+.calendar-chip.is-status-unrecognized {
+  --chip-accent: var(--accent-blocked);
+}
+.calendar-chip[data-status="cancelled"] {
+  --chip-accent: var(--ink-faint);
+}
+
+/* Claimed work is the only OPEN thing sitting on a dated day, so it carries a
+   tinted body as well as an accent — in-flight REQs should find the eye without
+   the reader hunting for a hue difference among finished ones. */
+.calendar-chip[data-status="claimed"] {
+  --chip-surface: var(--tint-claimed);
+}
+
+/* Cancelled (won't-do) — resolved, but visibly not a success. Same struck-through
+   treatment the card uses. */
+.calendar-chip[data-status="cancelled"] .calendar-chip-title {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+  color: var(--ink-faint);
+}
+
+/* "Completed with issues" keeps the success hue — it did complete — and takes a
+   dotted underline rather than a second green. A shade difference would be the
+   one distinction a colourblind reader could not make, and the manifesto at the
+   top of this file rules out a glyph. */
+.calendar-chip[data-status="completed-with-issues"] .calendar-chip-id {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+/* --------------------------------------------------------------------------
+   Detail panel — docked beside the board with a draggable divider (like Jira's
+   issue split view), not a modal overlay. The board keeps working while it is
+   open; the divider adjusts how the width is shared.
+   -------------------------------------------------------------------------- */
+
+.detail-resizer {
+  grid-row: 2;
+  grid-column: 2;
+  width: 10px;
+  cursor: col-resize;
+  /* Let pointer events own touch drags instead of scrolling the page. */
+  touch-action: none;
+  position: relative;
+  background: transparent;
+  transition: background-color 120ms ease;
+}
+.detail-resizer:hover,
+.detail-resizer:focus-visible,
+body.is-resizing-detail .detail-resizer {
+  background-color: var(--tint-claimed);
+}
+.detail-resizer:focus-visible {
+  outline: 2px solid var(--accent-claimed);
+  outline-offset: -2px;
+}
+/* Centered grab pill — the always-visible affordance that this edge drags. */
+.detail-resizer::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 3px;
+  height: 36px;
+  border-radius: 3px;
+  background-color: var(--line-bright);
+}
+.detail-resizer:hover::before,
+.detail-resizer:focus-visible::before,
+body.is-resizing-detail .detail-resizer::before {
+  background-color: var(--accent-claimed);
+}
+
+.detail-drawer {
+  grid-row: 2;
+  grid-column: 3;
+  min-height: 0;
+  /* The custom property is set by the resizer drag; the clamp keeps any stored
+     or dragged value inside [minimum panel, viewport minus visible board]. The
+     360px/340px bounds mirror the constants in board-detail.js. */
+  width: clamp(360px, var(--detail-panel-width), calc(100vw - 340px));
+  background-color: var(--surface-1);
+  border-left: 1px solid var(--line-firm);
+  display: flex;
+  flex-direction: column;
+  padding: 22px 26px 32px;
+  overflow-y: auto;
+  animation: drawer-in 180ms cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+@keyframes drawer-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0.4;
+  }
+}
+
+.detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+.detail-head-ids {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.detail-kind {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--ink-faint);
+  border: 1px solid var(--line-firm);
+  border-radius: var(--radius-chip);
+  padding: 3px 7px;
+}
+.detail-id {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--ink-strong);
+}
+
+.detail-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.detail-close,
+.detail-copy {
+  appearance: none;
+  border: 1px solid var(--line-firm);
+  background-color: var(--surface-2);
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+.detail-close:hover,
+.detail-copy:hover {
+  color: var(--ink-strong);
+  background-color: var(--surface-3);
+}
+.detail-close:focus-visible,
+.detail-copy:focus-visible {
+  outline: 2px solid var(--accent-claimed);
+  outline-offset: 2px;
+}
+/* Transient feedback states set by board-clipboard.js after a copy attempt. */
+.detail-copy.is-copied {
+  color: var(--accent-done);
+  border-color: currentColor;
+}
+.detail-copy.is-copy-failed {
+  color: var(--accent-blocked);
+  border-color: currentColor;
+}
+
+.detail-title {
+  margin: 0 0 16px;
+  font-size: 20px;
+  font-weight: 620;
+  line-height: 1.3;
+  color: var(--ink-strong);
+  letter-spacing: -0.01em;
+}
+
+.detail-meta {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin: 0 0 22px;
+  padding: 16px 18px;
+  background-color: var(--surface-2);
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+}
+.detail-meta dt {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-faint);
+  align-self: center;
+}
+.detail-meta dd {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-base);
+  /* Long unbroken values (write_set paths, blocked_check commands) wrap
+     inside the 1fr column instead of widening the grid past the drawer. */
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.detail-meta dd a {
+  color: var(--accent-claimed);
+}
+
+/* Cross-reference links — REQ/UR ids that open a drawer, file paths that open
+   the read-only /file view, and URLs. Always underlined so a link is
+   recognizable as one without hovering (the old UR chip read as a plain
+   badge). Ticket and file links keep the mono ticket/path look. */
+.ticket-link,
+.repo-file-link,
+.external-url-link {
+  color: var(--accent-claimed);
+  text-decoration: underline;
+  text-decoration-color: rgba(111, 156, 230, 0.45);
+  text-underline-offset: 3px;
+}
+.ticket-link,
+.repo-file-link {
+  font-family: var(--font-mono);
+}
+.ticket-link:hover,
+.repo-file-link:hover,
+.external-url-link:hover {
+  text-decoration-color: var(--accent-claimed);
+}
+
+/* An expanded ticket link carries its title beside the id. The id keeps the
+   mono ticket look .ticket-link sets on the anchor; the title switches back to
+   prose and one ink step dimmer, so the id still leads the pair and the title
+   reads as the gloss it is. Stating the mono explicitly on the id means the
+   pairing survives a future change to .ticket-link's own family. */
+.ticket-link-id {
+  font-family: var(--font-mono);
+}
+/* A substitute for a title the record does not have — "no input.md" on a UR
+   synthesized from REQ pointers, "untitled" otherwise. Italic and one step
+   quieter so it reads as a description of the record rather than as its own
+   words, which is the whole reason it is distinguished at all. */
+.ticket-link-title.is-fallback,
+.detail-glossary-name.is-fallback {
+  font-style: italic;
+  color: var(--ink-faint);
+}
+.ticket-link-title {
+  font-family: var(--font-sans);
+  color: var(--ink-soft);
+}
+
+/* File-path mention the Go build could NOT find in the repo, and REQ/UR ids no
+   board record answers to — rendered as plain (non-link) text in the blocked
+   accent so a dead reference is visible at a glance. An AMBIGUOUS REQ segment
+   is not one of these: the board knows matching records and refuses to guess,
+   so it stays ordinary prose. */
+.repo-file-missing,
+.ticket-missing {
+  color: var(--accent-blocked);
+}
+.ticket-missing {
+  font-family: var(--font-mono);
+}
+.detail-meta .meta-chip {
+  font-family: var(--font-mono);
+}
+
+/* "Depends on" in the drawer: each dependency with the status that decides
+   whether it is met, so the reason a REQ is waiting is readable in place. */
+.detail-dep-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.detail-dep {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+.detail-dep-id {
+  font-family: var(--font-mono);
+}
+
+/* A foldable meta row: the label is a real button inside its <dt>, so it is
+   keyboard-reachable and announces the state of the <dd> it controls. The
+   appearance reset and the focus outline are the ones .ur-group-detail already
+   carries — the board has one fold look, not two. */
+.detail-fold {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.detail-fold:hover {
+  color: var(--ink-strong);
+}
+.detail-fold:focus-visible {
+  outline: 2px solid var(--accent-ur);
+  outline-offset: 2px;
+}
+.detail-fold-marker {
+  font-size: 9px;
+  line-height: 1;
+  transition: transform 120ms ease;
+}
+.detail-fold[aria-expanded="false"] .detail-fold-marker {
+  transform: rotate(-90deg);
+}
+/* The reported problem: a UR with dozens of grouped REQs pushed input.md and
+   the rendered body out of the panel. The cap fixes that with zero clicks, and
+   the fold above stays as the hide-it-entirely escape. Scoped to the foldable
+   row so "Depends on" and "Blocked by" keep their natural height. */
+.detail-foldable-value .detail-dep-list {
+  max-height: 40vh;
+  overflow-y: auto;
+}
+.detail-dep-status {
+  font-size: 11px;
+  color: var(--ink-faint);
+}
+.detail-dep.is-unmet .detail-dep-status {
+  color: var(--accent-blocked);
+}
+.detail-dep.is-met .detail-dep-id {
+  color: var(--ink-faint);
+}
+
+/* Drawer glossary — every REQ/UR id the body referenced, with its untruncated
+   title and status. It sits below the body as the drawer's last flex row, so a
+   body dense with ids can be read once and looked up afterwards instead of
+   opening each ticket in turn. */
+.detail-glossary {
+  margin-top: 22px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-soft);
+}
+.detail-glossary-title {
+  margin: 0 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-faint);
+}
+.detail-glossary-list {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 5px 14px;
+  margin: 0;
+  font-size: 13px;
+}
+.detail-glossary-term,
+.detail-glossary-definition {
+  margin: 0;
+  min-width: 0;
+}
+.detail-glossary-name {
+  color: var(--ink-base);
+  overflow-wrap: anywhere;
+}
+.detail-glossary-status {
+  margin-left: 8px;
+  font-size: 11px;
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+
+/* Rendered Markdown body */
+.markdown-body {
+  color: var(--ink-base);
+  font-size: 14px;
+  line-height: 1.62;
+  word-wrap: break-word;
+  /* Cap the measure: on a wide drawer, uncapped prose runs 200+ characters
+     per line and becomes unreadable. ~90ch keeps paragraphs scannable while
+     tables and code blocks still get their own overflow-x scrolling. */
+  max-width: 90ch;
+}
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4 {
+  color: var(--ink-strong);
+  line-height: 1.3;
+  margin: 26px 0 10px;
+  font-weight: 620;
+}
+.markdown-body h1 {
+  font-size: 19px;
+}
+.markdown-body h2 {
+  font-size: 16px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.markdown-body h3 {
+  font-size: 14px;
+}
+.markdown-body p {
+  margin: 0 0 12px;
+}
+.markdown-body a {
+  color: var(--accent-claimed);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(111, 156, 230, 0.35);
+}
+.markdown-body a:hover {
+  border-bottom-color: var(--accent-claimed);
+}
+.markdown-body ul,
+.markdown-body ol {
+  margin: 0 0 12px;
+  padding-left: 22px;
+}
+.markdown-body li {
+  margin: 4px 0;
+}
+.markdown-body li input[type="checkbox"] {
+  margin-right: 8px;
+  accent-color: var(--accent-done);
+}
+.markdown-body ul:has(> li > input[type="checkbox"]) {
+  list-style: none;
+  padding-left: 4px;
+}
+.markdown-body code {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  background-color: var(--surface-3);
+  border: 1px solid var(--line-soft);
+  border-radius: 5px;
+  padding: 1px 5px;
+}
+.markdown-body pre {
+  background-color: var(--bg-rail);
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  padding: 14px 16px;
+  overflow-x: auto;
+  margin: 0 0 14px;
+}
+.markdown-body pre code {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-size: 12.5px;
+  color: var(--ink-base);
+}
+.markdown-body blockquote {
+  margin: 0 0 14px;
+  padding: 4px 16px;
+  border-left: 3px solid var(--line-firm);
+  color: var(--ink-soft);
+}
+.markdown-body hr {
+  border: 0;
+  border-top: 1px solid var(--line-soft);
+  margin: 22px 0;
+}
+.markdown-body table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0 0 14px;
+  font-size: 13px;
+}
+.markdown-body th,
+.markdown-body td {
+  border: 1px solid var(--line-soft);
+  padding: 7px 11px;
+  text-align: left;
+}
+.markdown-body th {
+  background-color: var(--surface-2);
+  color: var(--ink-strong);
+}
+.markdown-body strong {
+  color: var(--ink-strong);
+  font-weight: 620;
+}
+
+/* --------------------------------------------------------------------------
+   Responsive — hold up down to a laptop width, then degrade gracefully.
+
+   The kanban columns respond to the BOARD's width (container queries against
+   .board-main), not the viewport — opening or widening the detail panel
+   narrows the board, and the columns re-wrap exactly as if the window itself
+   had shrunk.
+   -------------------------------------------------------------------------- */
+
+@container (max-width: 1120px) {
+  .kanban-columns {
+    grid-template-columns: repeat(2, minmax(240px, 1fr));
+  }
+}
+
+@container (max-width: 560px) {
+  .kanban-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* The top bar's own stacking lives beside the top bar rules, at 999px — this block
+   is for what only a phone-width viewport needs. */
+@media (max-width: 760px) {
+  .calendar-day {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .calendar-day-label {
+    position: static;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .board-main {
+    padding: 18px 16px 48px;
+  }
+  /* Too narrow for a split view: the panel takes the whole screen and the
+     divider disappears (the Close button and Escape still dismiss it). */
+  .detail-resizer {
+    display: none !important;
+  }
+  .detail-drawer {
+    position: fixed;
+    inset: 0;
+    width: auto;
+    z-index: 40;
+    border-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* Light-theme top bar. Kept here, after the base `.board-topbar` rule, so the
+   equal-specificity override wins on source order. The bar's contents are all
+   token-driven, so a light background is all that's needed for the wordmark,
+   labels, and control pills to land on a readable light surface. */
+@media (prefers-color-scheme: light) {
+  .board-topbar {
+    background-color: rgba(245, 247, 250, 0.85);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Testing view — who tested which finished REQ. Reuses the kanban column
+   shell; each testing column gets its own restrained accent, and cards gain a
+   meta line, an optional feedback note, and an action row.
+   -------------------------------------------------------------------------- */
+
+.kanban-column[data-column="testing-ready"] {
+  --column-accent: var(--accent-pending);
+  --column-tint: var(--tint-pending);
+}
+.kanban-column[data-column="testing-in-testing"] {
+  --column-accent: var(--accent-claimed);
+  --column-tint: var(--tint-claimed);
+}
+.kanban-column[data-column="testing-returned"] {
+  --column-accent: var(--accent-blocked);
+  --column-tint: var(--tint-blocked);
+}
+.kanban-column[data-column="testing-tested"] {
+  --column-accent: var(--accent-done);
+  --column-tint: var(--tint-done);
+}
+
+.testing-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 8px 12px;
+  background-color: var(--surface-1);
+  border: 1px solid var(--line-soft);
+  border-radius: 14px;
+}
+.testing-toolbar .filter-select,
+.testing-toolbar .filter-search {
+  background-color: var(--surface-2);
+  border-radius: var(--radius-chip);
+}
+.testing-profile-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.testing-toolbar-note {
+  font-size: 12px;
+  color: var(--ink-faint);
+}
+.testing-toolbar-note code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+.testing-toolbar-error {
+  font-size: 12px;
+  color: var(--accent-blocked);
+}
+/* The repo root's free space; Go picks the level from the verify thresholds. */
+.testing-disk-space {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+.testing-disk-space-warning {
+  color: var(--accent-pending);
+}
+.testing-disk-space-critical {
+  color: var(--accent-blocked);
+}
+
+.testing-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.testing-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 2px;
+}
+.testing-meta-chip {
+  font-size: 11px;
+  line-height: 1.35;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: 3px 8px;
+  border-radius: var(--radius-chip);
+  border: 1px solid var(--line-soft);
+  background-color: var(--surface-1);
+  color: var(--ink-soft);
+}
+.testing-meta-chip.is-invalid {
+  color: var(--accent-blocked);
+  border-color: rgba(217, 122, 89, 0.4);
+  font-weight: 600;
+}
+
+.testing-feedback {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-base);
+  background-color: var(--tint-blocked);
+  border: 1px solid rgba(217, 122, 89, 0.28);
+  border-radius: var(--radius-chip);
+  padding: 8px 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 130px;
+  overflow-y: auto;
+}
+
+.testing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.testing-action {
+  font-size: 12px;
+  padding: 5px 12px;
+  background-color: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+}
+.testing-action:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.testing-action-clear {
+  color: var(--ink-faint);
+  background-color: transparent;
+  box-shadow: none;
+}
+
+.testing-feedback-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.testing-feedback-input {
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink-strong);
+  background-color: var(--surface-1);
+  border: 1px solid var(--line-firm);
+  border-radius: var(--radius-chip);
+  padding: 8px 10px;
+  resize: vertical;
+  min-height: 64px;
+}
+.testing-feedback-input:focus-visible {
+  outline: 2px solid var(--accent-claimed);
+  outline-offset: 1px;
+}
+
+/* Testing badge on the main board/calendar cards — the same record, visible
+   without switching views. */
+.badge-testing-tested {
+  color: var(--accent-done);
+  background-color: var(--tint-done);
+  border-color: rgba(102, 181, 133, 0.28);
+}
+.badge-testing-in-testing {
+  color: var(--accent-claimed);
+  background-color: var(--tint-claimed);
+  border-color: rgba(111, 156, 230, 0.28);
+}
+.badge-testing-returned {
+  color: var(--accent-blocked);
+  background-color: var(--tint-blocked);
+  border-color: rgba(217, 122, 89, 0.28);
+}
+
+/* ---------------------------------------------------------------------------
+   Durations view — three panels on one shared linear calendar axis. Gridlines
+   and axes are solid hairlines one step off the surface, never dashed. Text
+   wears text tokens; a series colour never carries a label.
+   --------------------------------------------------------------------------- */
+.durations-intro {
+  padding: 20px 24px 4px;
+}
+
+.durations-heading {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--ink-strong);
+}
+
+.durations-subhead {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+  max-width: 78ch;
+}
+
+.durations-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px;
+  margin: 12px 24px 4px;
+}
+
+.durations-stat {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-chip);
+  background: var(--surface-2);
+}
+
+.durations-stat dt {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--ink-soft);
+}
+
+.durations-stat dd {
+  margin: 4px 0 0;
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink-strong);
+}
+
+.durations-colour-legend {
+  margin: 0;
+  padding: 12px 24px 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.durations-chart-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+  align-items: start;
+  gap: 20px;
+  padding: 8px 24px 0;
+}
+
+.durations-chart {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.durations-svg {
+  display: block;
+  width: 100%;
+  min-width: 720px;
+  height: auto;
+}
+
+.durations-axis-title {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--ink-base);
+}
+
+.durations-tick {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  fill: var(--ink-faint);
+}
+
+.durations-mark-label {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  fill: var(--ink-soft);
+}
+
+.durations-grid-line {
+  stroke: var(--line-soft);
+  stroke-width: 1;
+}
+
+.durations-axis-line {
+  stroke: var(--line-firm);
+  stroke-width: 1;
+}
+
+.durations-month-line {
+  stroke: var(--line-soft);
+  stroke-width: 1;
+}
+
+.durations-overflow-lane {
+  fill: var(--surface-2);
+}
+
+.durations-longest-spans {
+  min-width: 0;
+  max-height: min(697px, 75vh);
+  overflow-y: auto;
+  padding: 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-card);
+  background: var(--surface-1);
+}
+
+.durations-longest-spans h3 {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-strong);
+}
+
+.durations-longest-spans > p {
+  margin: 5px 0 12px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+.durations-longest-spans ol {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding-left: 24px;
+}
+
+.durations-longest-spans li {
+  min-width: 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--ink-base);
+}
+
+.durations-longest-spans li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.durations-longest-spans-item-heading,
+.durations-longest-spans-item-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: baseline;
+}
+
+.durations-longest-spans-request {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.durations-longest-spans-duration {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-strong);
+}
+
+.durations-longest-spans-item-context {
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--ink-faint);
+}
+
+.durations-longest-spans-title {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--ink-base);
+}
+
+@media (max-width: 999px) {
+  .durations-chart-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .durations-longest-spans {
+    max-height: 360px;
+  }
+}
+
+@media (max-width: 480px) {
+  .durations-chart-list {
+    gap: 14px;
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+}
+
+/* The UR grouping lane (REQ-346). A bracket is a graphical object rather than
+   text, so it is held to the 3:1 floor: measured against the surface the lane
+   ACTUALLY sits on, which is <body> and not any --surface-* token (REQ-321 found
+   the same thing under the timeline's bars), the bracket fill --ink-faint reads
+   4.40:1 on the light lane and 4.08:1 on the dark one, and the unknown bucket's
+   --ink-soft stroke 5.69:1 and 7.41:1 (Chromium 1194).
+
+   One tone for every row, deliberately. Two alternating tones were tried and
+   measured at 1.29:1 against each other on that surface, which is not a channel;
+   the 3-unit gap between rows is what separates them.
+
+   The unknown bucket is drawn as an outline rather than a fill on purpose. It is
+   the one bracket that is NOT a user request — it is the samples that name none —
+   so it must not read as just another group, and the difference has to survive
+   next to a 3-unit-wide neighbour. */
+.durations-ur-bracket {
+  fill: var(--ink-faint);
+}
+
+.durations-ur-bracket-unknown {
+  fill: none;
+  stroke: var(--ink-soft);
+  stroke-width: 1;
+  stroke-dasharray: 3 2;
+}
+
+.durations-mark {
+  stroke: none;
+}
+
+/* Missing route, UR, or domain is a real category boundary, not a muted
+   category. The outline and dash stay distinct in both themes while the legend
+   names the missing field selected by the active colour channel. */
+.durations-mark-unknown {
+  fill: none;
+  stroke: var(--ink-base);
+  stroke-width: 2;
+  stroke-dasharray: 2 1;
+}
+
+.durations-bar {
+  fill: var(--durations-bar);
+}
+
+.durations-bar-count {
+  fill: var(--accent-done);
+}
+
+.durations-rolling-line {
+  fill: none;
+  stroke: var(--ink-strong);
+  stroke-width: 2;
+}
+
+.durations-rolling-marker {
+  fill: var(--ink-strong);
+  stroke: var(--surface-1);
+  stroke-width: 1.5;
+}
+
+.durations-hover-surface {
+  cursor: crosshair;
+}
+
+.durations-readout {
+  min-height: 20px;
+  margin: 4px 0 0;
+  padding: 0 24px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-base);
+}
+
+.durations-table {
+  margin: 12px 24px 28px;
+}
+
+.durations-table > summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.durations-table-scroll {
+  max-height: 340px;
+  overflow: auto;
+  margin-top: 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-chip);
+}
+
+.durations-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.durations-table th,
+.durations-table td {
+  padding: 6px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--ink-base);
+  white-space: nowrap;
+}
+
+.durations-table th {
+  position: sticky;
+  top: 0;
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+/* ---- timeline view ------------------------------------------------------
+   One bar per REQ the visible time window covers. .board-main is the only scroll
+   surface on this view (REQ-587): .timeline-scroll used to be a 58vh overflow box
+   nested inside the board's own scroll container, so the view carried two
+   scrollbars and the wheel moved whichever one the pointer happened to be over.
+   The rows are still virtualized and the SVG inside .timeline-scroll is still
+   full height while only the visible rows carry nodes — what changed is which
+   element's scroll position that range is computed from, which is now the board's
+   minus the rows box's offset inside it (web/board-timeline.js, rowsScrollTop).
+   .timeline-axis is sticky against the board so the dates stay readable while the
+   rows pass under them. Everything is drawn in CSS pixels with no viewBox, which
+   is what keeps a pointer's x equal to a plot x at every zoom level. */
+
+/* A sticky element pins to its scroll container's CONTENT box, so the board's own
+   24px top padding would be a band the rows scroll through above the axis in
+   plain sight — REQ-585 measured two rows in exactly that band on the Activity
+   view. The padding therefore comes off the board and goes onto whatever the
+   reader actually sees first. That is not always the view panel: the data-warnings
+   banner, the notes details, the completion-anomalies strip and the verify-findings
+   strip all sit outside the view panels and all can precede it, and none of them
+   has a top margin. Keyed on "the first child that is not hidden" rather than on a
+   list of those four, because which of them exist is a property of the queue's data
+   and a hand-maintained list would go stale — the warnings banner is not even in
+   template.html, board-cards.js inserts it as the board's first child.
+
+   margin-top, not padding-top: the strips have a border and a tint, so padding
+   would open a gap INSIDE the coloured box. .board-main has overflow-y: auto,
+   which establishes a block formatting context, so the margin cannot collapse
+   through into the board.
+
+   The arithmetic is a no-op today in both arrangements. With a strip: 24 (this
+   margin) → strip → 20 (the strip's own bottom margin) → view → 16
+   (.timeline-intro), which is what 24 (board padding) → strip → 20 → view → 16
+   already gave. Without one: 24 → view → 16 = the same 40px above the heading.
+   Below the 760px breakpoint the board's own padding is 18px, so the first
+   element gains 6px there; one rule is worth more than tracking six pixels per
+   breakpoint, which is the trade REQ-585 made for the same reason. */
+.board-main:has(> #view-timeline.is-active) {
+  padding-top: 0;
+}
+
+.board-main:has(> #view-timeline.is-active) > :not([hidden]) {
+  margin-top: 24px;
+}
+
+/* And zeroed again on anything a visible sibling already precedes, so exactly one
+   element carries the moved padding however many strips are on screen. */
+.board-main:has(> #view-timeline.is-active) > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 0;
+}
+
+.timeline-intro {
+  padding: 16px 24px 0;
+}
+
+.timeline-heading {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0 0 4px;
+  color: var(--ink-base);
+}
+
+.timeline-subhead {
+  font-size: 12px;
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.timeline-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 24px 0;
+}
+
+/* Five trailing-window chips plus two arrows and the state span is a much wider
+   group than the three short calendar chips it replaced, and it overflowed the
+   toolbar below about 520px — measured on Chrome for Testing 151.0.7922.174, where
+   the group came out 465.63px wide inside a 453px toolbar. Wrapping INSIDE the
+   group keeps every control reachable there instead of clipping the arrow and the
+   state span at the panel edge; it is the same rule .timeline-range below carries
+   for the same reason. */
+.timeline-periods {
+  flex-wrap: wrap;
+}
+
+/* The window group's own readout: which trailing window the chart is drawn at —
+   "last 30 days", or "part of last 90 days" when the board is younger than the
+   span asked for, or "custom span" once a free zoom or drag has left it on none
+   of them. */
+.timeline-period-state {
+  font-size: 11px;
+  color: var(--ink-faint);
+  padding: 0 8px 0 4px;
+  white-space: nowrap;
+}
+
+/* The window controls: two date fields and the exact instants they resolve to.
+   The readout wraps to its own line on a narrow toolbar rather than squeezing the
+   fields, because the fields are the control and the readout is the confirmation. */
+.timeline-range {
+  flex-wrap: wrap;
+}
+
+.timeline-range-field {
+  font-size: 11px;
+  padding: 3px 6px;
+  min-width: 0;
+  width: auto;
+}
+
+.timeline-range-readout {
+  font-size: 11px;
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  padding-left: 4px;
+}
+
+.timeline-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+.timeline-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.timeline-swatch {
+  width: 18px;
+  height: 8px;
+  border-radius: 2px;
+  display: inline-block;
+}
+
+/* A quiet lead-in for each part of the key, so "Status", "Within a bar" and
+   "Vertical rules" read as groups rather than one long run of swatches. */
+.timeline-legend-group {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-faint);
+  align-self: center;
+}
+
+/* The status half of the key. Each swatch reads its colour through the same
+   custom property the bars do, so a swatch cannot show a colour no bar uses.
+   The fallback is muted ink rather than nothing: an unmapped or renamed status
+   made the swatch fully transparent, so a key entry disappeared silently. */
+.timeline-swatch[data-status] {
+  --timeline-status-accent: var(--ink-soft);
+  background: var(--timeline-status-accent);
+}
+
+.timeline-swatch[data-status="pending"] {
+  --timeline-status-accent: var(--accent-pending);
+}
+
+.timeline-swatch[data-status="claimed"] {
+  --timeline-status-accent: var(--accent-claimed);
+}
+
+.timeline-swatch[data-status="completed"] {
+  --timeline-status-accent: var(--accent-done);
+}
+
+.timeline-swatch[data-status="blocked"] {
+  --timeline-status-accent: var(--accent-blocked);
+}
+
+.timeline-swatch[data-status="cancelled"] {
+  --timeline-status-accent: var(--ink-faint);
+}
+
+/* The phase half shows the lightness difference rather than any one status's
+   hue, so it is painted in muted INK. It used to use --timeline-work, which is
+   the same blue as the Claimed accent (1.02:1 apart in light) — the key showed
+   one chip twice meaning two different things, and showed a colour no bar
+   paints. Ink cannot be mistaken for a sixth status. */
+.timeline-swatch[data-segment="wait"] {
+  background: var(--ink-soft);
+  opacity: var(--timeline-wait-alpha);
+  outline: 1px solid var(--ink-soft);
+  outline-offset: -1px;
+}
+
+.timeline-swatch[data-segment="work"] {
+  background: var(--ink-soft);
+}
+
+.timeline-swatch[data-segment="open"] {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--timeline-work) 0 4px,
+    transparent 4px 8px
+  );
+  border: 1px solid var(--timeline-work);
+}
+
+.timeline-swatch[data-segment="projected"] {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--timeline-projected) 0 2px,
+    transparent 2px 5px
+  );
+  border: 1px solid var(--timeline-projected);
+}
+
+.timeline-swatch[data-segment="broken"] {
+  background: var(--durations-critical);
+}
+
+/* A row too narrow to split draws one marker at full status strength, so the key
+   shows the same: solid ink, no wait/work lightness difference to read. */
+.timeline-swatch[data-segment="whole-row"] {
+  background: var(--ink-soft);
+  width: 6px;
+}
+
+/* The two vertical rules the plot can draw. A 18x8 swatch showing a centred
+   stripe is the only honest miniature of a full-height line. */
+.timeline-swatch[data-rule] {
+  background: none;
+  border-left: 2px solid var(--ink-soft);
+  width: 2px;
+  height: 12px;
+  border-radius: 0;
+}
+
+.timeline-swatch[data-rule="now"] {
+  border-left-color: var(--durations-critical);
+}
+
+.timeline-swatch[data-rule="queue-end"] {
+  border-left-style: dashed;
+  border-left-color: var(--timeline-projected);
+}
+
+/* The third kind of vertical line the plot draws, one per axis tick. It had no
+   key at all, so a reader had nothing to look it up under. Mirrors
+   .timeline-gridline below: the same token at the same opacity. */
+.timeline-swatch[data-rule="gridline"] {
+  border-left-color: var(--line-firm);
+  opacity: 0.6;
+}
+
+.timeline-chart {
+  position: relative;
+  padding: 8px 24px 0;
+}
+
+/* The dates the bars are read against, pinned to the board's top edge so they
+   stay legible however far down the chart the reader has scrolled (REQ-587).
+   The background is --bg-base, the <body> token, NOT a --surface-* one: the
+   chart's own box and its SVGs are transparent, so a surface token would paint a
+   visibly tinted strip over an untinted chart — the defect REQ-321 and REQ-346
+   each paid for once. The 1px rule below the axis used to be .timeline-scroll's
+   border-top; it renders as the same pixel in the same place, but on the element
+   that stays on screen rather than on the one that scrolls away underneath it. */
+.timeline-axis {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg-base);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.timeline-axis-svg,
+.timeline-rows-svg {
+  display: block;
+  width: 100%;
+}
+
+.timeline-axis-tick {
+  stroke: var(--line-firm);
+  stroke-width: 1;
+}
+
+.timeline-axis-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  fill: var(--ink-faint);
+}
+
+/* The now-line runs the full height of the rows SVG as ONE node, redrawn with
+   the rows rather than positioned over them, so it cannot drift out of step
+   with the axis it belongs to. */
+.timeline-now-line {
+  stroke: var(--durations-critical);
+  stroke-width: 1.5;
+}
+
+.timeline-now-rule {
+  stroke: var(--durations-critical);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  opacity: 0.7;
+}
+
+/* One line per axis tick, drawn before the rows so it sits behind every bar.
+   --line-firm is the axis tick's own colour; the 0.6 takes it below the tick so
+   the strip above still reads as the measured edge and the plot reads as a
+   backdrop. Picked from the render at Fit all in both themes (REQ-323): at full
+   strength the lines competed with the 3px bars they cross. */
+.timeline-gridline {
+  stroke: var(--line-firm);
+  stroke-width: 1;
+  opacity: 0.6;
+}
+
+/* The forecast's queue-empty instant. Deliberately quieter than the now-line:
+   solid red at 1.5px is the present, and this is a projection, so it borrows the
+   projected segments' violet and the same dash the projected hatch implies. */
+.timeline-queue-end-line,
+.timeline-queue-end-rule {
+  stroke: var(--timeline-projected);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+}
+
+/* Quieter than the axis half of the same mark, and well under the now-rule it
+   runs beside. 0.75 cleared the ordering by 27% in light, which is a margin one
+   palette tweak erases; 0.6 clears it by a margin that survives one. */
+.timeline-queue-end-rule {
+  opacity: 0.6;
+}
+
+.timeline-queue-end-label {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  fill: var(--timeline-projected);
+}
+
+/* Named for the box it used to be, like .activity-table-scroll next door. It no
+   longer scrolls — the board does (REQ-587) — and BOTH overflow declarations had
+   to go, not only overflow-y: a `visible` paired with a non-`visible` on the
+   other axis computes to `auto`, so leaving overflow-x: hidden would keep this
+   element a scroll container while it measured scrollHeight == clientHeight and
+   looked fixed. position: relative stays because the rows SVG is positioned
+   against it, and cursor: grab stays because the drag-pan is still this
+   element's. */
+.timeline-scroll {
+  position: relative;
+  cursor: grab;
+}
+
+.timeline-scroll.is-panning {
+  cursor: grabbing;
+}
+
+/* The chart is one tab stop and the hint paragraph tells the reader to Tab to
+   it, but since REQ-587 #timeline-scroll is a full-height element on the board's
+   scroll surface: a ring around it puts its top and bottom edges thousands of
+   pixels apart, both off screen, and the reader sees two vertical lines and no
+   landing signal. The axis is the part of the chart that is always in view, so it
+   carries the ring instead.
+
+   These two rules are one affordance and must be read together. Suppressing the
+   engine's own ring is not optional and not cosmetic: deleting the author rule
+   here brings Chrome's default focus ring back on the same full-height box, in
+   the same wrong shape, and a screenshot is the only thing that sees it (measured
+   on Chrome 152.0.0.0: outline "rgb(0, 95, 204) auto 1px" around a 716px box).
+   The accessible signal is not removed, it is moved one element up. */
+.timeline-scroll:focus-visible {
+  outline: none;
+}
+
+/* :has() is needed because the axis PRECEDES the scroll host, so no sibling
+   combinator reaches it. Drawn inward for the same reason the row ring is: when
+   stuck, the axis is flush with the board's top edge and an outward ring loses
+   that edge to it. */
+.timeline-chart:has(> #timeline-scroll:focus-visible) .timeline-axis {
+  outline: 2px solid var(--accent-claimed);
+  outline-offset: -2px;
+}
+
+.timeline-row-hit {
+  fill: transparent;
+}
+
+/* The tint is the POINTER signal and it stays: a click leaves a row :focus but not
+   :focus-visible, and this same rule serves hover, so dropping it would leave the
+   pointer path with no feedback at all. Keyboard focus draws both — the tint fills
+   the row, the ring below bounds it. */
+.timeline-row:hover .timeline-row-hit,
+.timeline-row:focus .timeline-row-hit {
+  fill: var(--surface-2);
+}
+
+/* No ring for a plain :focus — a pointer click gets the tint alone. */
+.timeline-row {
+  outline: none;
+}
+
+/* Drawn inward for the same reason .timeline-scroll's ring is, and one more: the
+   row's hit rect spans the full width of the rows SVG, and the top row sits flush
+   against the scroll container's edge, so an outward ring loses its left, right and
+   top edges to those clips and paints a divider under the next row instead. */
+.timeline-row:focus-visible {
+  outline: 2px solid var(--accent-claimed);
+  outline-offset: -2px;
+}
+
+.timeline-row-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  fill: var(--ink-faint);
+}
+
+.timeline-group-header-fill {
+  fill: var(--surface-1);
+  stroke: var(--line-soft);
+  stroke-width: 1;
+}
+
+.timeline-group-label,
+.timeline-group-metrics {
+  font-family: var(--font-mono);
+  pointer-events: none;
+}
+
+.timeline-group-label {
+  fill: var(--ink-strong);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.timeline-group-metrics {
+  fill: var(--ink-soft);
+  font-size: 9px;
+}
+
+/* HUE IS STATUS, LIGHTNESS IS PHASE.
+   Both segments of a bar take the REQ's status accent — the same tokens the
+   cards and the calendar chips use, so one REQ is one colour wherever it is
+   drawn — and the wait is told from the work by opacity rather than by a second
+   hue. That is what let status onto a chart whose two hues were already spent
+   on the phase distinction.
+
+   The accents are read through one custom property per row, so the mapping below
+   is the only place a status meets a colour. Deliberately NOT a second set of
+   pale tokens: eight more variables for the same five statuses is exactly the
+   drift this indirection exists to prevent. */
+.timeline-row {
+  /* Muted ink, matching the calendar's own fallback. The claimed blue was the
+     first choice and it makes a status-less row read as claimed work. */
+  --timeline-status-accent: var(--ink-soft);
+}
+
+/* Every status spelled out, matching board-calendar.js's reasoning: an exact
+   match means a typo falls through to the unrecognized rule instead of being
+   coloured as real blocked work. Mirrors the .calendar-chip block above. */
+.timeline-row[data-status="completed"],
+.timeline-row[data-status="completed-with-issues"] {
+  --timeline-status-accent: var(--accent-done);
+}
+
+.timeline-row[data-status="claimed"] {
+  --timeline-status-accent: var(--accent-claimed);
+}
+
+.timeline-row[data-status="pending"] {
+  --timeline-status-accent: var(--accent-pending);
+}
+
+.timeline-row[data-status="pending-answers"],
+.timeline-row[data-status="blocked"],
+.timeline-row[data-status="blocked-archive-collision"],
+.timeline-row[data-status="blocked-dependency-cycle"],
+.timeline-row[data-status="failed"],
+.timeline-row.is-status-unrecognized {
+  --timeline-status-accent: var(--accent-blocked);
+}
+
+.timeline-row[data-status="cancelled"] {
+  --timeline-status-accent: var(--ink-faint);
+}
+
+/* TWO channels for the phase, not one, and the light palette is why.
+   A single fill-opacity has to buy two separations at once — wait from work,
+   and wait from the page — and on the light surface those pull in opposite
+   directions: reaching the board's 3:1 floor against the solid work needs alpha
+   at or below 0.25, which leaves the wait at 1.35:1 against the surface and
+   barely visible. The number is not the fix.
+
+   So the wait keeps the paler fill the reader was promised AND gains a
+   full-strength 1px outline. The outline costs nothing against the surface (it
+   improves it), and it puts a hard, hue-correct boundary between the two halves
+   that does not depend on the fills being far apart at all. Lightness still
+   reads as the primary difference; the outline is what makes it legible.
+   The fill value itself is per-theme (--timeline-wait-alpha): the dark palette
+   has surface headroom and wants a low alpha, the light palette has work headroom
+   and wants a high one. */
+.timeline-segment-wait {
+  fill: var(--timeline-status-accent);
+  fill-opacity: var(--timeline-wait-alpha);
+  stroke: var(--timeline-status-accent);
+  stroke-width: 1;
+}
+
+.timeline-segment-work {
+  fill: var(--timeline-status-accent);
+  fill-opacity: 1;
+}
+
+/* The collapsed row: one marker at full status strength, no lightness split,
+   because the split is exactly the claim the pixels could not carry. It is the
+   status colour and nothing else, so a reader who cannot tell wait from work
+   here can still tell the REQ's state. */
+.timeline-segment-whole-row {
+  fill: var(--timeline-status-accent);
+  fill-opacity: 1;
+}
+
+/* An open segment is hollow: it has an end on screen but not in fact, and a
+   solid cap would claim otherwise. It wins over the two rules above on
+   SPECIFICITY — (0,2,0) against (0,1,0) — not on source order, so a closed
+   wait's solid outline becomes a dashed one here rather than the two coexisting.
+   Outline present means wait; dashed means open. */
+.timeline-segment.is-open {
+  fill-opacity: 0.35;
+  stroke: var(--timeline-status-accent);
+  stroke-width: 1;
+  stroke-dasharray: 3 2;
+}
+
+/* Hatched, not merely tinted: reduced opacity alone reads as a disabled
+   control, and the dashed outline is already what an OPEN measured bar uses. */
+.timeline-segment-projected {
+  fill: url(#timeline-projected-hatch);
+  stroke: var(--timeline-projected);
+  stroke-width: 1;
+}
+
+.timeline-hatch-line {
+  stroke: var(--timeline-projected);
+  stroke-width: 2;
+}
+
+.timeline-segment-broken {
+  fill: var(--durations-critical);
+}
+
+/* A cancelled REQ still consumed queue time, so it stays on the chart; it is
+   dimmed rather than hidden, because hiding it would make the wait segments
+   lie by omission. */
+.timeline-row.is-cancelled {
+  opacity: 0.45;
+}
+
+.timeline-hint,
+.timeline-readout {
+  padding: 8px 24px 0;
+  margin: 0;
+  font-size: 11px;
+  color: var(--ink-faint);
+  min-height: 16px;
+}
+
+.timeline-readout {
+  font-family: var(--font-mono);
+  color: var(--ink-soft);
+}
+
+.timeline-table {
+  padding: 12px 24px 24px;
+  font-size: 12px;
+}
+
+.timeline-table summary {
+  cursor: pointer;
+  color: var(--ink-soft);
+}
+
+.timeline-table-scroll {
+  max-height: 360px;
+  overflow: auto;
+  margin-top: 8px;
+}
+
+.timeline-table caption {
+  padding: 8px 0;
+  color: var(--ink-faint);
+  font-size: 11px;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.timeline-table-group th {
+  position: sticky;
+  top: 0;
+  padding-top: 10px;
+  background: var(--surface-1);
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-align: left;
+}
+
+.timeline-table table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.timeline-table th,
+.timeline-table td {
+  text-align: left;
+  padding: 4px 10px 4px 0;
+  border-bottom: 1px solid var(--line-soft);
+  white-space: nowrap;
+}
+
+.timeline-table th {
+  color: var(--ink-faint);
+  font-weight: 600;
+  position: sticky;
+  top: 0;
+  background: var(--surface-1);
+}
+
+.timeline-forecast {
+  padding: 10px 24px 0;
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-soft);
+  max-width: 108ch;
+}
+
+.timeline-forecast.is-declined {
+  color: var(--ink-faint);
+  font-style: italic;
+}
+
+.timeline-excluded {
+  padding: 6px 24px 0;
+  font-size: 11px;
+  color: var(--ink-faint);
+}
+
+.timeline-excluded-heading {
+  margin: 0 0 4px;
+}
+
+.timeline-excluded-list {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.timeline-excluded-list li {
+  margin-bottom: 2px;
+}
+
+.timeline-excluded-id {
+  font-family: var(--font-mono);
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--accent-claimed);
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.timeline-excluded-id:hover {
+  text-decoration: underline;
+}
+
+/* ---- activity view ------------------------------------------------------
+   "What changed on the queue lately." Deliberately plain: this view is a
+   reading surface, not a chart, so it borrows the timeline table's CELL
+   metrics — padding, borders, type size — rather than inventing a second
+   table style. It does not borrow the timeline's scroll box: .board-main is
+   the only scroll surface on this view (REQ-585). The table used to be a 70vh
+   overflow box nested inside .board-main, which is itself the board's scroll
+   container, so the view carried two scrollbars and the wheel moved whichever
+   one the pointer happened to be over. The title column is the one that wraps
+   — every other cell is short and fixed-shape, and letting the title wrap is
+   what keeps the row readable instead of scrolling the whole table sideways
+   to reach the stamp.
+
+   The two zeroed paddings below are what makes the sticky column header work
+   against the board instead of against the table. A sticky header inside a
+   scroll container pins to that container's CONTENT box, not its padding box,
+   so .board-main's 24px top padding left a band above the stuck header that
+   rows scrolled through in plain sight (measured: two rows visible at 700px
+   of scroll, Chrome 152.0.7977.76). The 24px and #view-activity's own 16px
+   move onto the summary line as one 40px pad, so the summary starts exactly
+   where it did. Below the 760px breakpoint the board's own top padding drops
+   to 18px, so the summary gains 6px there — 40px is written once rather than
+   tracked per breakpoint, because six pixels of leading above one line of
+   text is not worth a second rule to maintain. Scoped to this view: every
+   other view keeps the board's own top padding, and the Kanban view is the
+   one to re-check if this selector is ever edited. */
+.board-main:has(> #view-activity.is-active) {
+  padding-top: 0;
+}
+
+#view-activity {
+  padding: 0 24px 24px;
+}
+
+/* The sentence and this view's window chips share one line: "236 transitions
+   across 49 REQs in the last 24 hours [6h][24h][48h][7d]". Baseline alignment
+   is what keeps the sentence where it was — the 40px pad below stays on the
+   summary itself, so the pill hangs off that first line's baseline instead of
+   moving it, and the browser probe still measures the text starting 40px below
+   the board's top edge. */
+.activity-summary-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 4px;
+}
+
+.activity-summary {
+  margin: 0;
+  padding-top: 40px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.activity-empty {
+  margin: 0 0 12px;
+  font-size: 12px;
+  color: var(--ink-faint);
+  max-width: 108ch;
+}
+
+/* Named for the box it used to be. It no longer scrolls; the class is kept
+   because web/template.html and the browser probe address the table through
+   it, and renaming it is a template edit, not a stylesheet one. */
+.activity-table-scroll {
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.activity-table-scroll table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.activity-table-scroll th,
+.activity-table-scroll td {
+  text-align: left;
+  padding: 5px 12px 5px 0;
+  border-bottom: 1px solid var(--line-soft);
+  white-space: nowrap;
+  vertical-align: top;
+}
+
+.activity-table-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface-1);
+  color: var(--ink-faint);
+  font-weight: 600;
+}
+
+.activity-table-scroll tbody th {
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+/* The one wrapping column; see the block comment above. */
+.activity-table-scroll td[headers="activity-table-column-title"] {
+  white-space: normal;
+  min-width: 28ch;
+}
+
+.activity-table-scroll td[headers="activity-table-column-stamp"] {
+  font-family: var(--font-mono);
+  color: var(--ink-faint);
+}
+
+/* The REQ cell is a button, not a styled cell with a click handler, so the row
+   is reachable by Tab. It inherits the cell's mono face and ink; only the
+   pointer and the underline mark it as something you can press. */
+.activity-req-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.activity-req-button:hover {
+  color: var(--ink-strong);
+  text-decoration: underline;
+}
+
+.activity-req-button:focus-visible {
+  outline: 2px solid var(--accent-claimed);
+  outline-offset: 2px;
+}
+
+/* Selected rows: every row of the REQ the drawer is showing. Three signals,
+   because a tint alone is a colour-only distinction — the inset bar draws a
+   left edge the eye tracks down the table, and the underlined bold id says
+   which cell the selection is about. The bar is an inset shadow rather than a
+   border so a selected row keeps the same cell metrics as its neighbours;
+   under border-collapse a real border would shift the whole row by 3px. */
+.activity-table-scroll tbody tr.is-activity-selected {
+  background: var(--tint-claimed);
+}
+
+/* The REQ column keeps that inset whether or not a row is selected: a padding
+   that appeared only on selection would shove the row's text sideways as the
+   reader clicks through the table. */
+.activity-table-scroll th[id="activity-table-column-req"],
+.activity-table-scroll tbody th {
+  padding-left: 9px;
+}
+
+.activity-table-scroll tbody tr.is-activity-selected th {
+  box-shadow: inset 3px 0 0 var(--accent-claimed);
+}
+
+.activity-table-scroll tbody tr.is-activity-selected .activity-req-button {
+  color: var(--ink-strong);
+  font-weight: 700;
+  text-decoration: underline;
+}

@@ -1,0 +1,12 @@
+---
+title: Daily Rhythm
+use_when: When does each activity peak, and what drives the busiest hour?
+source: shipped
+added: 2026-11-18
+---
+
+## Borrow
+
+- Open with one combined view to show where the activities overlap.
+- Separate the series into aligned rows with one scale and label the time and value of each peak.
+- Give readers a single time control to inspect the same moment in every row.

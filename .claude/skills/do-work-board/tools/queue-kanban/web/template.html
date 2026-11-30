@@ -1,0 +1,662 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>PROJECT_NAME — do-work queue board</title>
+    <style>
+      /* INLINE_BOARD_STYLES */
+    </style>
+  </head>
+  <body>
+    <a class="skip-link" href="#board-main">Skip to board</a>
+
+    <header class="board-topbar">
+      <!-- One line that never wraps: wordmark · project · clock. The full
+           stamp stays in #board-generated — the server writes it, board.js
+           appends the ticking age to it — but out of the visible line, where
+           board-controls.js reads it back as this line's tooltip. A four-line
+           identity block used to grow the bar to about 150px as soon as the
+           control pills beside it wrapped. -->
+      <div class="board-identity" id="board-identity">
+        <h1 class="board-wordmark">do&#8209;work<span class="board-wordmark-mark">/ queue</span></h1>
+        <span class="board-identity-dot" aria-hidden="true">·</span>
+        <p class="board-project" id="board-project">PROJECT_NAME</p>
+        <span class="board-identity-dot" aria-hidden="true">·</span>
+        <span class="board-generated-clock" id="board-generated-clock"></span>
+        <p class="board-generated" id="board-generated">Generated GENERATED_AT_DISPLAY</p>
+      </div>
+
+      <nav class="board-controls" aria-label="Board views and lenses">
+        <!-- Shared filter bar — applies to whichever view is active (columns,
+             by-UR, calendar). Selects are populated by board-filters.js from the data
+             island; the clear button appears only while a filter is set. -->
+        <div class="control-group control-group-filters" role="group" aria-label="Filters" id="filter-group">
+          <input
+            type="search"
+            class="filter-search"
+            id="filter-search"
+            placeholder="Filter id or title"
+            aria-label="Filter by REQ or UR id and title"
+          />
+          <select class="filter-select" id="filter-domain" aria-label="Filter by domain">
+            <option value="">All domains</option>
+          </select>
+          <select class="filter-select" id="filter-status" aria-label="Filter by status">
+            <option value="">All statuses</option>
+          </select>
+          <!-- Testing view only (board-controls.js toggles visibility): windows the
+               testing columns by each card's last activity instant. -->
+          <select class="filter-select" id="filter-done-window" aria-label="Filter by completion date" hidden>
+            <option value="">Any date</option>
+            <option value="24">Last 24 hours</option>
+            <option value="168">Last 7 days</option>
+            <option value="720">Last 30 days</option>
+            <option value="old">Older than 30 days</option>
+          </select>
+          <button type="button" class="control-button filter-clear" id="filter-clear" hidden>Clear</button>
+        </div>
+
+        <!-- By-UR lens only: Active hides user requests with no open REQ and no
+             REQ completed inside the RECENTLY DONE window, so a just-shipped
+             queue still shows the session's work instead of going blank.
+             board-controls.js toggles this group's visibility with the lens. -->
+        <div class="control-group" role="group" aria-label="User-request activity" id="ur-activity-group" hidden>
+          <span class="control-label">URs</span>
+          <button
+            type="button"
+            class="control-button is-active"
+            data-ur-activity="active"
+            aria-pressed="true"
+            title="User requests with open work, or a REQ completed inside the RECENTLY DONE window"
+          >
+            Active
+          </button>
+          <button type="button" class="control-button" data-ur-activity="all" aria-pressed="false">All</button>
+        </div>
+
+        <!-- The order the reader clicks through, declared only here:
+             board-controls.js reads these buttons back out of the DOM. -->
+        <div class="control-group" role="group" aria-label="View">
+          <button type="button" class="control-button is-active" data-view-target="board" aria-pressed="true">
+            Board
+          </button>
+          <button type="button" class="control-button" data-view-target="activity" aria-pressed="false">
+            Activity
+          </button>
+          <button type="button" class="control-button" data-view-target="calendar" aria-pressed="false">
+            Calendar
+          </button>
+          <button type="button" class="control-button" data-view-target="timeline" aria-pressed="false">
+            Timeline
+          </button>
+          <button type="button" class="control-button" data-view-target="durations" aria-pressed="false">
+            Durations
+          </button>
+          <button type="button" class="control-button" data-view-target="testing" aria-pressed="false">
+            Testing
+          </button>
+        </div>
+
+        <!-- Durations only: a mark's fill changes meaning with this channel, so
+             its matching legend is in the view rather than hidden in the bar. -->
+        <div class="control-group" role="group" aria-label="Durations colour by" id="durations-colour-group" hidden>
+          <span class="control-label">Colour by</span>
+          <button type="button" class="control-button is-active" data-durations-colour="route" aria-pressed="true">Route</button>
+          <button type="button" class="control-button" data-durations-colour="user-request" aria-pressed="false">UR</button>
+          <button type="button" class="control-button" data-durations-colour="domain" aria-pressed="false">Domain</button>
+        </div>
+
+        <div class="control-group" role="group" aria-label="Durations window" id="durations-window-group" hidden>
+          <span class="control-label">Window</span>
+          <button type="button" class="control-button is-active" data-durations-window="30" aria-pressed="true">30 days</button>
+          <button type="button" class="control-button" data-durations-window="90" aria-pressed="false">90 days</button>
+          <button type="button" class="control-button" data-durations-window="all" aria-pressed="false">All</button>
+        </div>
+
+        <div class="control-group" role="group" aria-label="Grouping lens" id="lens-group">
+          <span class="control-label">Lens</span>
+          <button type="button" class="control-button is-active" data-lens-target="flat" aria-pressed="true">
+            Columns
+          </button>
+          <button type="button" class="control-button" data-lens-target="user-request" aria-pressed="false">
+            By&nbsp;UR
+          </button>
+          <!-- URs only is the same lens with its REQ cards folded away, so it
+               selects the same target and adds the fold. -->
+          <button
+            type="button"
+            class="control-button"
+            data-lens-target="user-request"
+            data-ur-cards="folded"
+            aria-pressed="false"
+          >
+            URs&nbsp;only
+          </button>
+        </div>
+
+        <div class="control-group" role="group" aria-label="Recently-done window" id="recent-window-group">
+          <span class="control-label">Recently done</span>
+          <button type="button" class="control-button is-active" data-window-hours="24" aria-pressed="true">24h</button>
+          <button type="button" class="control-button" data-window-hours="48" aria-pressed="false">48h</button>
+          <button type="button" class="control-button" data-window-hours="168" aria-pressed="false">7d</button>
+        </div>
+      </nav>
+    </header>
+
+    <main id="board-main" class="board-main" tabindex="-1">
+      <!-- do-work/notes.md — lightweight dated hints, not REQs. Filled by
+           board-cards.js and left hidden when the file is absent or empty. It sits
+           outside the view panels so notes stay visible on the calendar too. -->
+      <details class="board-notes" id="board-notes" hidden open>
+        <summary class="board-notes-summary">
+          <span class="board-notes-title">Notes</span>
+          <span class="board-notes-count" id="board-notes-count">0</span>
+          <span class="board-notes-source">do-work/notes.md</span>
+        </summary>
+        <ul class="board-notes-list" id="board-notes-list"></ul>
+      </details>
+
+      <!-- Completion anomalies — terminal REQs whose completion instant cannot
+           be resolved (no/unparseable completed_at, no resolvable commit
+           hash). These are bookkeeping bugs to fix, not recent completions:
+           the strip sits outside the view panels so it stays visible in every
+           view, ignores the recently-done window and the filters, and is
+           hidden only when there are none. Filled by board-cards.js. -->
+      <section class="board-anomalies" id="board-anomalies" aria-label="Completion anomalies" hidden>
+        <header class="board-anomalies-head">
+          <strong class="board-anomalies-title">Completion anomalies</strong>
+          <span class="board-anomalies-count" id="board-anomalies-count">0</span>
+          <span class="board-anomalies-hint">
+            terminal REQs with no resolvable completion instant — fix each by adding
+            <code>completed_at: &lt;ISO instant&gt;</code> and/or a valid commit hash field
+          </span>
+        </header>
+        <div class="board-anomalies-cards" id="board-anomalies-cards"></div>
+      </section>
+
+      <!-- Verify findings (REQ-285). `queue-kanban verify` finds sixteen categories
+           of queue and process breakage; before this strip the board rendered three,
+           so the rest were invisible to anyone who did not run verify from a shell.
+           Modelled on the anomalies strip above and deliberately subordinate to it:
+           anomalies are broken bookkeeping, findings are process drift. Almost
+           the same placement rules — outside the view panels, exempt from the
+           recently-done window and the shared filters (a finding must not be
+           hideable by a filter combination), hidden when there is nothing at all
+           to say. The one view switch that does hide it is the Activity view,
+           where the strip only pushes the transitions table down; that rule
+           lives in applyView (board-controls.js), never in a renderer, so no
+           re-render can undo it (REQ-578). The client renders the producer's
+           list blindly; category suppression already happened in Go (REQ-284).
+           Filled by board-cards.js.
+
+           The shell below is the whole shape of the strip (REQ-589), static here
+           rather than built by the renderer: the band, the disclosure that makes
+           it one line when closed, the label, the counts, the two Show/Hide
+           labels, and the two row hosts. renderVerifyFindingsStrip fills the
+           subject list and the rows and decides nothing else, so what the strip
+           looks like is readable in one place instead of assembled from DOM
+           calls. The open/closed state belongs to the browser's own <details>;
+           the client only restores it from localStorage and writes it back. -->
+      <section class="board-anomalies board-findings" id="board-findings" aria-label="Verify findings" hidden>
+        <details class="board-findings-strip" id="board-findings-strip">
+          <!-- The summary IS the closed band: one line, about 34 px, that a
+               reader scans without opening anything. The subject list inside it
+               is what the CSS swaps for the rows when the strip opens. -->
+          <summary>
+            <div class="board-findings-head">
+              <span class="board-findings-label"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6v4M8 11.6v.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Verify</span>
+              <span class="board-findings-count" id="board-findings-count">0</span>
+              <span class="board-findings-subject-list" id="board-findings-subjects"></span>
+              <span class="board-findings-toggle board-findings-toggle-closed">Show <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+              <span class="board-findings-toggle board-findings-toggle-open">Hide <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            </div>
+          </summary>
+          <!-- One row per finding, each its own disclosure (REQ-589). A finding
+               and a probe that could not run are the same kind of thing to the
+               reader — verify has something to tell you — so they share one row
+               shape and one list. A skipped probe is a row here rather than a
+               footnote because rendering it as nothing reads as "checked and
+               clean", which is the one thing it must never read as. The remedy
+               sits inside the row's own disclosure because it is read after
+               deciding to act; printing every remedy at once is what made the
+               REQ-579/REQ-588 strip too big to scan.
+
+               The two hosts inside the list are one list to the reader: they
+               carry `display: contents`, so their rows are laid out by the list
+               itself. They exist, and keep their ids, because applyView
+               (board-controls.js, REQ-578) reads exactly these two ids to decide
+               whether the strip has anything to say — one host per payload array,
+               which is also the split the renderer already works in. Never put
+               `hidden` on either: a `display` rule outranks the hidden
+               attribute's own, so it would not hide anything. Leave a host empty
+               instead. -->
+          <div class="board-findings-rows" id="board-findings-rows">
+            <div class="board-findings-group" id="board-findings-cards"></div>
+            <div class="board-findings-group" id="board-findings-skipped-list"></div>
+          </div>
+        </details>
+      </section>
+
+      <!-- Flat Kanban columns -->
+      <section id="view-board" class="view-panel is-active" aria-label="Kanban board">
+        <div class="kanban-columns" id="kanban-columns">
+          <section class="kanban-column" data-column="pending">
+            <header class="column-header">
+              <h2 class="column-title">Pending</h2>
+              <span class="column-count" data-count="pending">0</span>
+              <button
+                type="button"
+                class="column-copy"
+                data-copy-column="pending"
+                data-copy-default-label="Copy all"
+                data-copy-label="Pending"
+                aria-label="No Pending REQs to copy"
+                disabled
+              >Copy all</button>
+            </header>
+            <div class="column-cards" data-cards="pending"></div>
+          </section>
+
+          <section class="kanban-column" data-column="claimed">
+            <header class="column-header">
+              <h2 class="column-title">Claimed</h2>
+              <span class="column-count" data-count="claimed">0</span>
+              <button
+                type="button"
+                class="column-copy"
+                data-copy-column="claimed"
+                data-copy-default-label="Copy all"
+                data-copy-label="Claimed"
+                aria-label="No Claimed REQs to copy"
+                disabled
+              >Copy all</button>
+            </header>
+            <div class="column-cards" data-cards="claimed"></div>
+          </section>
+
+          <section class="kanban-column" data-column="needs-input">
+            <header class="column-header">
+              <h2 class="column-title">Needs input &middot; Blocked</h2>
+              <span class="column-count" data-count="needsInputOrBlocked">0</span>
+              <button
+                type="button"
+                class="column-copy"
+                data-copy-column="needsInputOrBlocked"
+                data-copy-default-label="Copy all"
+                data-copy-label="Needs input or Blocked"
+                aria-label="No Needs input or Blocked REQs to copy"
+                disabled
+              >Copy all</button>
+            </header>
+            <div class="column-cards" data-cards="needsInputOrBlocked"></div>
+          </section>
+
+          <section class="kanban-column" data-column="recently-done">
+            <header class="column-header">
+              <h2 class="column-title">Recently done</h2>
+              <span class="column-count" data-count="recentlyDone">0</span>
+              <button
+                type="button"
+                class="column-copy"
+                data-copy-column="recentlyDone"
+                data-copy-default-label="Copy all"
+                data-copy-label="Recently done"
+                aria-label="No Recently done REQs to copy"
+                disabled
+              >Copy all</button>
+            </header>
+            <div class="column-cards" data-cards="recentlyDone"></div>
+          </section>
+        </div>
+
+        <!-- By-UR lens (rendered client-side, shown only when the lens is active) -->
+        <div class="user-request-lens" id="user-request-lens" hidden></div>
+      </section>
+
+      <!-- Work calendar — the queue up top, then claimed and resolved work by day -->
+      <section id="view-calendar" class="view-panel" aria-label="Work calendar" hidden>
+        <div class="calendar-intro">
+          <h2 class="calendar-heading">Queue activity, by day</h2>
+          <p class="calendar-subhead" id="calendar-summary"></p>
+        </div>
+        <div class="calendar-scroll" id="calendar-scroll"></div>
+      </section>
+
+      <!-- Durations — how long archived REQs actually take and how often they
+           run. Three panels on one shared linear calendar axis: duration per
+           REQ, median minutes per active day, and REQs completed per day. Read
+           only: this view adds no write surface. -->
+      <section id="view-durations" class="view-panel" aria-label="Durations" hidden>
+        <div class="durations-intro">
+          <h2 class="durations-heading">How long work takes, and how often it runs</h2>
+          <p class="durations-subhead" id="durations-summary"></p>
+        </div>
+        <dl class="durations-stats" id="durations-stats">
+          <div class="durations-stat">
+            <dt>Median · all plotted spans</dt>
+            <dd id="durations-stat-median">—</dd>
+          </div>
+          <div class="durations-stat">
+            <dt>P90 · all plotted spans</dt>
+            <dd id="durations-stat-p90">—</dd>
+          </div>
+          <div class="durations-stat">
+            <dt>Active completion days</dt>
+            <dd id="durations-stat-active-days">—</dd>
+          </div>
+          <div class="durations-stat">
+            <dt>Projected REQs per active day</dt>
+            <dd id="durations-stat-reqs-per-day">—</dd>
+          </div>
+        </dl>
+        <p class="durations-colour-legend" id="durations-colour-legend" role="status" aria-live="polite"></p>
+        <div class="durations-chart-list">
+          <div class="durations-chart" id="durations-chart"></div>
+          <aside class="durations-longest-spans" aria-labelledby="durations-longest-heading">
+            <h3 id="durations-longest-heading">Longest spans</h3>
+            <p id="durations-longest-count"></p>
+            <ol id="durations-longest-list"></ol>
+          </aside>
+        </div>
+        <p class="durations-readout" id="durations-readout" role="status" aria-live="polite"></p>
+        <details class="durations-table">
+          <summary>Every sample, as a table</summary>
+          <div class="durations-table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">REQ</th>
+                  <th scope="col">UR</th>
+                  <th scope="col">Route</th>
+                  <th scope="col">Completed</th>
+                  <th scope="col">Duration</th>
+                  <th scope="col">Note</th>
+                </tr>
+              </thead>
+              <tbody id="durations-table-body"></tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+
+      <!-- Timeline — one bar per REQ whose work falls inside the visible time
+           window: the wait from capture to claim, then the work from claim to
+           completion. Rows are virtualized, so only the scrolled window carries
+           SVG nodes. -->
+      <section id="view-timeline" class="view-panel" aria-label="Timeline grouped by user request. With the chart focused, arrow keys pan the time axis and the plus and minus keys zoom it. The toolbar sets the window to the last day, the last 7, 30 or 90 days, or the whole recorded range, and the From and to date fields set it directly." hidden>
+        <div class="timeline-intro">
+          <h2 class="timeline-heading">How long each REQ waited, and how long it took</h2>
+          <p class="timeline-subhead" id="timeline-summary"></p>
+        </div>
+        <div class="timeline-toolbar">
+          <!-- Two encodings, so the key states both: hue is the REQ's status, the
+               same colours the cards and calendar chips use, and lightness within
+               one bar is the phase. Stating only one of them would leave a reader
+               guessing which half of what they can see means what. The third
+               group names the vertical rules, which are not bar colours at all
+               and would otherwise be the one thing on the chart with no key. -->
+          <div class="timeline-legend" role="group" aria-label="Chart key: bar colours and vertical rules">
+            <span class="timeline-legend-group">Status</span>
+            <span class="timeline-legend-item"><span class="timeline-swatch" data-status="pending"></span>Pending</span>
+            <span class="timeline-legend-item"><span class="timeline-swatch" data-status="claimed"></span>Claimed</span>
+            <span class="timeline-legend-item"><span class="timeline-swatch" data-status="completed"></span>Done</span>
+            <span class="timeline-legend-item"><span class="timeline-swatch" data-status="blocked"></span>Blocked, needs answers, or failed</span>
+            <span class="timeline-legend-item"><span class="timeline-swatch" data-status="cancelled"></span>Cancelled</span>
+            <span class="timeline-legend-group">Within a bar</span>
+            <span class="timeline-legend-item"><span class="timeline-swatch" data-segment="wait"></span>Waiting to be claimed</span>
+            <span class="timeline-legend-item"><span class="timeline-swatch" data-segment="work"></span>Being worked on</span>
+            <span class="timeline-legend-item"><span class="timeline-swatch" data-segment="open"></span>Still open, running to now</span>
+            <span class="timeline-legend-item"><span class="timeline-swatch" data-segment="projected"></span>Projected, not measured</span>
+            <span class="timeline-legend-item"><span class="timeline-swatch" data-segment="broken"></span>Broken stamps</span>
+            <span class="timeline-legend-item"><span class="timeline-swatch" data-segment="whole-row"></span>One marker: too narrow to split</span>
+            <span class="timeline-legend-group">Vertical rules</span>
+            <span class="timeline-legend-item"><span class="timeline-swatch" data-rule="now"></span>Now</span>
+            <span class="timeline-legend-item"><span class="timeline-swatch" data-rule="queue-end"></span>Projected queue empty</span>
+            <span class="timeline-legend-item"><span class="timeline-swatch" data-rule="gridline"></span>Axis tick</span>
+          </div>
+          <!-- Window navigation sits ALONGSIDE the zoom group, not in place of it:
+               each chip ends the window at the board's most recent activity and reaches back the span it names,
+               All days is the whole recorded range, and ‹ / › then step one
+               screenful whatever the window is. The state span says "part of" when
+               the board is younger than the span asked for, and "custom span" once
+               a free zoom or drag has left the window on none of them. This group
+               is the ONLY declaration of the control set — board-timeline.js reads
+               it back out of the DOM rather than keeping a second list. -->
+          <div class="control-group timeline-periods" role="group" aria-label="Timeline period">
+            <button type="button" class="control-button" id="timeline-period-prev" title="Step back one window" aria-label="Step back one window">‹</button>
+            <button type="button" class="control-button" data-timeline-period="1" aria-pressed="false">Last day</button>
+            <button type="button" class="control-button" data-timeline-period="7" aria-pressed="false">Last 7 days</button>
+            <button type="button" class="control-button" data-timeline-period="30" aria-pressed="false">Last 30 days</button>
+            <button type="button" class="control-button" data-timeline-period="90" aria-pressed="false">Last 90 days</button>
+            <button type="button" class="control-button" data-timeline-period="all" aria-pressed="false">All days</button>
+            <button type="button" class="control-button" id="timeline-period-next" title="Step forward one window" aria-label="Step forward one window">›</button>
+            <span class="timeline-period-state" id="timeline-period-state" role="status" aria-live="polite"></span>
+          </div>
+          <!-- The window in words and in fields. The readout is the exact pair of
+               instants the chart is drawn between, to the minute, because the axis
+               labels only imply them; the two date fields set the window to whole
+               UTC days, with finer spans left to the zoom controls. -->
+          <div class="control-group timeline-range" role="group" aria-label="Timeline window">
+            <label class="control-label" for="timeline-range-start">From</label>
+            <input type="date" class="filter-search timeline-range-field" id="timeline-range-start"
+                   aria-label="Window start date, UTC — the first day included" />
+            <label class="control-label" for="timeline-range-end">to</label>
+            <input type="date" class="filter-search timeline-range-field" id="timeline-range-end"
+                   aria-label="Window end date, UTC — the last day included" />
+            <!-- No aria-live: renderAll runs once per frame during a drag, so this text
+                 changes continuously and would flood a screen reader. The fields carry
+                 their own labels, and #timeline-summary announces the window on a
+                 settled change. -->
+            <span class="timeline-range-readout" id="timeline-range-readout"></span>
+          </div>
+          <div class="control-group timeline-zoom" role="group" aria-label="Timeline zoom">
+            <button type="button" class="control-button" id="timeline-zoom-out" title="Zoom out">−</button>
+            <button type="button" class="control-button" id="timeline-zoom-in" title="Zoom in">+</button>
+            <button type="button" class="control-button" id="timeline-zoom-now">Now</button>
+            <button type="button" class="control-button" id="timeline-zoom-fit">Fit all</button>
+          </div>
+        </div>
+        <div class="timeline-chart">
+          <div class="timeline-axis" id="timeline-axis"></div>
+          <!-- tabindex="0" is what makes the chart itself reachable by Tab, so the
+               arrow-key pan and +/− zoom below have somewhere to land. -->
+          <div class="timeline-scroll" id="timeline-scroll" tabindex="0"></div>
+        </div>
+        <p class="timeline-forecast" id="timeline-forecast"></p>
+        <div class="timeline-excluded" id="timeline-excluded"></div>
+        <p class="timeline-hint">Only REQs covered by the visible window are listed, grouped by UR in first-seen order; members stay newest first and No UR recorded is last. Group elapsed and accepted work are clipped to this visible window. Elapsed spans the first overlapping recorded member claim through the latest overlapping resolved completion; a claimed open member is bounded by this board's frozen now and the window end. Elapsed is unavailable when there is no recorded claim, no claimed interval overlaps the window, or a stopped claimed member has no completion endpoint. Accepted work uses only the in-window claim-to-completion overlap of samples kept by Durations' read-time rule, with exclusions and missing samples stated on the header. Scroll down to go further back inside the window. Type dates in From and to for a window you can name, or hold ⌘ or Ctrl and scroll to zoom the time axis; drag to pan. Pick Last day, Last 7, 30 or 90 days for a window ending at the board's most recent activity, or All days for the whole recorded range; ‹ and › then step one screenful at a time, whatever the window is. Click a REQ row for its full detail. From the keyboard: Tab to the chart, then ↑ and ↓ move between REQs without stopping on headers, ← and → pan, and + and − zoom.</p>
+        <p class="timeline-readout" id="timeline-readout" role="status" aria-live="polite"></p>
+        <details class="timeline-table">
+          <summary>The REQs in this window, as a table</summary>
+          <div class="timeline-table-scroll">
+            <table>
+              <caption>Only REQs listed in the visible Timeline window. Groups follow first appearance, with No UR recorded last. Elapsed and accepted work are clipped to this window. Elapsed spans overlapping claimed intervals, with a claimed open endpoint bounded by the board's frozen now and the window end; it is unavailable for no claim, no claimed overlap, or a stopped claimed member without a completion endpoint. Accepted work uses the in-window claim-to-completion overlap of samples accepted by Durations' existing read-time verdict.</caption>
+              <thead>
+                <tr>
+                  <th scope="col" id="timeline-table-column-req">REQ</th>
+                  <th scope="col" id="timeline-table-column-title">Title</th>
+                  <th scope="col" id="timeline-table-column-status">Status</th>
+                  <th scope="col" id="timeline-table-column-waited">Waited</th>
+                  <th scope="col" id="timeline-table-column-worked">Worked</th>
+                  <th scope="col" id="timeline-table-column-note">Note</th>
+                </tr>
+              </thead>
+              <tbody id="timeline-table-body"></tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+
+      <!-- Activity — every lifecycle stamp falling inside the selected window,
+           one row each, newest first, naming the stamp and the transition it
+           records. A REQ that moved several times inside the window owns
+           several rows, interleaved with the other REQs by time. Status
+           deliberately does not filter it: this is the one surface that answers
+           "what changed lately", and every other time surface here is shaped by
+           status (Recently done is terminal only, the Calendar dates a REQ from
+           its claim or resolve day, the Timeline draws spans rather than
+           transitions). Rows come pre-ordered and pre-phrased from Go;
+           board-activity.js windows and draws them. -->
+      <section id="view-activity" class="view-panel" aria-label="Recently touched REQs" hidden>
+        <!-- This view's own window, kept separate from the board's
+             Recently-done window because they answer different questions and a
+             shared control would silently move both. It sits on the summary
+             line rather than in the top bar so the bar holds two pills on
+             every view; the panel hides and shows the chips with the view, so
+             nothing toggles them by hand. -->
+        <div class="activity-summary-row">
+          <p class="activity-summary" id="activity-summary"></p>
+          <div class="control-group" role="group" aria-label="Activity window" id="activity-window-group">
+            <button type="button" class="control-button" data-activity-window="6" aria-pressed="false">6h</button>
+            <button type="button" class="control-button is-active" data-activity-window="24" aria-pressed="true">24h</button>
+            <button type="button" class="control-button" data-activity-window="48" aria-pressed="false">48h</button>
+            <button type="button" class="control-button" data-activity-window="168" aria-pressed="false">7d</button>
+          </div>
+        </div>
+        <p class="activity-empty" id="activity-empty" hidden></p>
+        <div class="activity-table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col" id="activity-table-column-req">REQ</th>
+                <th scope="col" id="activity-table-column-title">Title</th>
+                <th scope="col" id="activity-table-column-status">Status</th>
+                <th scope="col" id="activity-table-column-transition">What happened</th>
+                <th scope="col" id="activity-table-column-when">When</th>
+                <th scope="col" id="activity-table-column-stamp">Stamp</th>
+              </tr>
+            </thead>
+            <tbody id="activity-table-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Testing tracking — who tested which finished REQ, and where it
+           stands. The markdown files are the database: actions write the
+           testing_* placeholder frontmatter fields via the live server's
+           /api/testing/* endpoints; a static snapshot renders read-only. -->
+      <section id="view-testing" class="view-panel" aria-label="Testing tracking" hidden>
+        <div class="testing-toolbar" role="group" aria-label="Tester profile">
+          <label class="control-label" for="testing-profile-select">Tester</label>
+          <select class="filter-select" id="testing-profile-select" aria-label="Active tester profile">
+            <option value="">Select tester…</option>
+          </select>
+          <button type="button" class="control-button" id="testing-profile-add-toggle">Add tester</button>
+          <span class="testing-profile-add" id="testing-profile-add-form" hidden>
+            <input
+              type="text"
+              class="filter-search"
+              id="testing-profile-add-name"
+              placeholder="Tester name"
+              maxlength="80"
+              aria-label="New tester name"
+            />
+            <button type="button" class="control-button" id="testing-profile-add-confirm">Save</button>
+            <button type="button" class="control-button" id="testing-profile-add-cancel">Cancel</button>
+          </span>
+          <span class="testing-toolbar-note" id="testing-readonly-note" hidden>
+            Static snapshot — testing actions need the live board (<code>do-work-board board</code>).
+          </span>
+          <span class="testing-toolbar-error" id="testing-error" role="alert" hidden></span>
+          <span class="testing-disk-space" id="testing-disk-space"></span>
+        </div>
+
+        <div class="kanban-columns testing-columns" id="testing-columns">
+          <section class="kanban-column" data-column="testing-ready">
+            <header class="column-header">
+              <h2 class="column-title">Ready to test</h2>
+              <span class="column-count" data-count="testingReady">0</span>
+            </header>
+            <div class="column-cards" data-cards="testingReady"></div>
+          </section>
+
+          <section class="kanban-column" data-column="testing-in-testing">
+            <header class="column-header">
+              <h2 class="column-title">In testing</h2>
+              <span class="column-count" data-count="testingInTesting">0</span>
+            </header>
+            <div class="column-cards" data-cards="testingInTesting"></div>
+          </section>
+
+          <section class="kanban-column" data-column="testing-returned">
+            <header class="column-header">
+              <h2 class="column-title">Returned with feedback</h2>
+              <span class="column-count" data-count="testingReturned">0</span>
+            </header>
+            <div class="column-cards" data-cards="testingReturned"></div>
+          </section>
+
+          <section class="kanban-column" data-column="testing-tested">
+            <header class="column-header">
+              <h2 class="column-title">Tested</h2>
+              <span class="column-count" data-count="testingTested">0</span>
+            </header>
+            <div class="column-cards" data-cards="testingTested"></div>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <!-- Divider between the board and the docked detail panel. Drag it (or use
+         arrow keys while it has focus) to resize the panel; double-click resets
+         the width. Width limits live in board-detail.js next to the drag logic. -->
+    <div
+      class="detail-resizer"
+      id="detail-resizer"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Resize the detail panel"
+      aria-valuemin="360"
+      tabindex="0"
+      hidden
+    ></div>
+
+    <!-- Card detail panel — docked beside the board, not a modal overlay -->
+    <aside
+      class="detail-drawer"
+      id="detail-drawer"
+      aria-labelledby="detail-drawer-title"
+      hidden
+      tabindex="-1"
+    >
+      <header class="detail-head">
+        <div class="detail-head-ids">
+          <span class="detail-kind" id="detail-kind">REQ</span>
+          <span class="detail-id" id="detail-id"></span>
+        </div>
+        <div class="detail-head-actions">
+          <button type="button" class="detail-copy" id="detail-copy" aria-label="Copy ticket Markdown to clipboard">
+            Copy
+          </button>
+          <button
+            type="button"
+            class="detail-copy"
+            id="detail-copy-all"
+            data-copy-default-label="Copy all"
+            aria-label="Copy UR and all grouped REQ Markdown to clipboard"
+            hidden
+          >
+            Copy all
+          </button>
+          <button type="button" class="detail-close" id="detail-close" aria-label="Close detail panel">
+            Close
+          </button>
+        </div>
+      </header>
+      <h2 class="detail-title" id="detail-drawer-title"></h2>
+      <dl class="detail-meta" id="detail-meta"></dl>
+      <div class="detail-body markdown-body" id="detail-body"></div>
+      <!-- Every REQ/UR id the body referenced, with its full title and status.
+           board-detail.js clears it on each open and fills it after
+           linkification; a body that cited nothing leaves it hidden. -->
+      <section class="detail-glossary" id="detail-glossary" aria-label="Referenced tickets" hidden></section>
+    </aside>
+
+    <script src="board-data.js"></script>
+    <script>
+      /* INLINE_BOARD_SCRIPT */
+    </script>
+  </body>
+</html>
